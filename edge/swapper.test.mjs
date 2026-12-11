@@ -62,12 +62,48 @@ test("reuses a cached token until shortly before it expires", async () => {
   assert.equal(store.size, 0);
 });
 
-test("refuses a rejected key with 401 and a bearer challenge", async () => {
+test("refuses a rejected key with 401 and a bearer challenge naming the metadata", async () => {
   const { run } = handler(async () => ({ refused: true }));
   const response = await run(event({ Authorization: `Bearer ${KEY}` }));
   assert.equal(response.status, "401");
-  assert.match(response.headers["www-authenticate"][0].value, /^Bearer error="invalid_token"/);
+  const value = response.headers["www-authenticate"][0].value;
+  assert.match(value, /^Bearer error="invalid_token"/);
+  assert.match(value, /resource_metadata="https:\/\/arconis\.ahara\.io\/\.well-known\/oauth-protected-resource"$/);
   assert.doesNotMatch(response.body, /secret/);
+});
+
+function originResponse(status, requestHeaders, responseHeaders = {}) {
+  const request = event(requestHeaders).Records[0].cf.request;
+  const response = { status, statusDescription: "", headers: responseHeaders };
+  return { Records: [{ cf: { config: { eventType: "origin-response" }, request, response } }] };
+}
+
+const METADATA = 'resource_metadata="https://arconis.ahara.io/.well-known/oauth-protected-resource"';
+
+test("adds the metadata challenge to an ALB 401 for a request without credentials", async () => {
+  const { run, calls } = handler(() => assert.fail("no exchange"));
+  const response = await run(originResponse("401", {}));
+  assert.equal(response.headers["www-authenticate"][0].value, `Bearer ${METADATA}`);
+  assert.equal(calls.length, 0);
+});
+
+test("marks an ALB 401 for a presented token as invalid_token", async () => {
+  const { run } = handler(() => assert.fail("no exchange"));
+  const response = await run(originResponse("401", { Authorization: "Bearer eyJ.expired.jwt" }));
+  const value = response.headers["www-authenticate"][0].value;
+  assert.match(value, /^Bearer error="invalid_token", error_description="[^"]+", /);
+  assert.ok(value.endsWith(METADATA));
+});
+
+test("leaves other responses and an origin's own challenge untouched", async () => {
+  const { run } = handler(() => assert.fail("no exchange"));
+  const ok = await run(originResponse("200", {}));
+  assert.equal(ok.headers["www-authenticate"], undefined);
+  const forbidden = await run(originResponse("403", {}));
+  assert.equal(forbidden.headers["www-authenticate"], undefined);
+  const own = [{ key: "WWW-Authenticate", value: 'Bearer realm="product"' }];
+  const kept = await run(originResponse("401", {}, { "www-authenticate": own }));
+  assert.deepEqual(kept.headers["www-authenticate"], own);
 });
 
 test("answers 502 when the token endpoint fails", async () => {
