@@ -3,9 +3,11 @@ prefix: ahara-auth
 
 stack:
   - rust
+  - typescript
   - terraform
 
 rust_dir: backend
+typescript_dir: frontend
 
 rust_artifacts:
   lambdas:

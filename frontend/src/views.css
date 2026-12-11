@@ -1,0 +1,209 @@
+.item-list {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.item-row:first-child {
+  border-top: 0;
+}
+
+.item-main {
+  display: grid;
+  flex: 1;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.item-meta {
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.item-action-spacer {
+  min-width: 5rem;
+}
+
+.badge {
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  text-transform: capitalize;
+  white-space: nowrap;
+}
+
+.badge-good {
+  background: var(--good-bg);
+  color: var(--good);
+}
+
+.badge-muted {
+  background: var(--muted-bg);
+  color: var(--ink-soft);
+}
+
+.badge-bad {
+  background: var(--bad-bg);
+  color: var(--bad);
+}
+
+.app-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  color: var(--accent);
+}
+
+.usage-note {
+  padding: 0.75rem 1rem;
+  border-left: 3px solid var(--accent);
+  background: var(--paper);
+}
+
+.usage-note p {
+  margin: 0.5rem 0;
+}
+
+.usage-note pre {
+  margin: 0.5rem 0;
+  padding: 0.5rem 0.75rem;
+  background: var(--surface);
+  border-radius: var(--radius);
+  overflow-x: auto;
+}
+
+.form {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.field {
+  display: grid;
+  gap: 0.3rem;
+}
+
+.field > span {
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.field input,
+.field select,
+.app-auth-row input:not([type="checkbox"]),
+.app-auth-row select {
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  font: inherit;
+  background: var(--surface);
+}
+
+.field-group {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.field-group legend {
+  padding: 0 0.3rem;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.form-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.created-key {
+  border-color: var(--bad);
+  background: var(--bad-bg);
+}
+
+.created-key h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--bad);
+}
+
+.created-key p {
+  margin: 0;
+}
+
+.key-value {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.6rem 0.8rem;
+  background: var(--surface);
+  border-radius: var(--radius);
+}
+
+.key-value code {
+  flex: 1;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.mfa-qr {
+  justify-self: start;
+  padding: 0.5rem;
+  background: #ffffff;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.mfa-secret {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.mfa-secret code {
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.admin-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 1.5rem;
+}
+
+.admin-column {
+  display: grid;
+  align-content: start;
+  gap: 0.75rem;
+}
+
+.admin-column-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.app-auth-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
