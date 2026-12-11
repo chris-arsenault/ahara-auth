@@ -51,5 +51,5 @@ module "probe_edge" {
   hostname        = local.probe_hostname
   certificate_arn = module.probe_api.certificate_arn
   alb             = module.ctx.alb
-  swapper_arn     = aws_lambda_function.edge_swapper.qualified_arn
+  swapper         = { qualified_arn = aws_lambda_function.edge_swapper.qualified_arn }
 }
