@@ -84,7 +84,7 @@ module "pool_trigger" {
     REGISTRY_PARAM   = aws_ssm_parameter.app_registry.name
     # legacy: the ported ahara-infra rule. policies: app policies and
     # per-account MFA. Switching is a pool change: docs/recovery.md.
-    ACCESS_MODE = "legacy"
+    ACCESS_MODE = "policies"
   }
 
   vpc = module.ctx.vpc

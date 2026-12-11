@@ -4,7 +4,9 @@
 # Invokes the deployed trigger with Cognito-shaped events and requires:
 #   - the owner's events return the payload unchanged for every trigger source;
 #   - a user without a grant and an unknown client are refused;
-#   - each result matches the reference function, when one is given;
+#   - each result matches the reference function, when one is given: the same
+#     payload when admitted, a refusal when refused (messages differ by mode);
+#   - in policies mode, a V2 token event for the owner gets the ahara_apps claim;
 #   - Cognito may invoke the function from the shared pool.
 #
 # Usage: smoke-pool-trigger.sh <function-name> [reference-function-name]
@@ -57,10 +59,14 @@ check() {
     echo) want="ok $(jq -cS . "${file}")"; [ "${result}" = "${want}" ] || { echo "FAIL ${label}: ${result}"; failed=1; return; } ;;
     deny) [ "${result%% *}" = "error" ] || { echo "FAIL ${label}: expected refusal, got ${result%% *}"; failed=1; return; } ;;
   esac
-  if [ -n "${ref}" ] && [ "$(invoke "${ref}" "${file}")" != "${result}" ]; then
-    echo "FAIL ${label}: differs from ${ref}"
-    failed=1
-    return
+  if [ -n "${ref}" ]; then
+    local reference
+    reference="$(invoke "${ref}" "${file}")"
+    if [ "${result%% *}" != "${reference%% *}" ] || { [ "${result%% *}" = ok ] && [ "${result}" != "${reference}" ]; }; then
+      echo "FAIL ${label}: differs from ${ref}: ${reference}"
+      failed=1
+      return
+    fi
   fi
   echo "ok   ${label}"
 }
@@ -73,6 +79,19 @@ done
 check "no grant" deny PreAuthentication_Authentication ahara-auth-smoke-no-grant "${client_id}"
 check "no grant refresh" deny TokenGeneration_RefreshTokens ahara-auth-smoke-no-grant "${client_id}"
 check "unknown client" deny PreAuthentication_Authentication ahara-auth-smoke-no-grant ahara-auth-smoke-unknown-client
+
+mode="$(aws lambda get-function-configuration --region "${region}" --function-name "${fn}" --query 'Environment.Variables.ACCESS_MODE' --output text)"
+if [ "${mode}" = "policies" ]; then
+  file="${work}/event-v2.json"
+  event TokenGeneration_Authentication chris "${client_id}" | jq '.version = "2"' >"${file}"
+  result="$(invoke "${fn}" "${file}")"
+  if [ "${result%% *}" = ok ] && jq -e '.response.claimsAndScopeOverrideDetails.accessTokenGeneration.claimsToAddOrOverride.ahara_apps | index("account")' <<<"${result#ok }" >/dev/null; then
+    echo "ok   owner V2 token event gets ahara_apps"
+  else
+    echo "FAIL owner V2 token event: ${result}"
+    failed=1
+  fi
+fi
 
 policy="$(aws lambda get-policy --region "${region}" --function-name "${fn}" --query Policy --output text)"
 if jq -e --arg pool "${pool_arn}" '.Statement[] | select(.Principal.Service == "cognito-idp.amazonaws.com" and .Action == "lambda:InvokeFunction" and .Condition.ArnLike["AWS:SourceArn"] == $pool)' <<<"${policy}" >/dev/null; then
