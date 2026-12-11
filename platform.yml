@@ -1,0 +1,12 @@
+project: ahara-auth
+prefix: ahara-auth
+
+stack:
+  - rust
+  - terraform
+
+rust_dir: backend
+
+rust_artifacts:
+  lambdas:
+    - pool-trigger

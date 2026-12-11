@@ -1,0 +1,8 @@
+.env
+.terraform/
+.terraform.lock.hcl
+.ahara-tf-patterns/
+target/
+dist/
+node_modules/
+coverage/

@@ -1,0 +1,14 @@
+[workspace]
+members = ["pool-trigger"]
+resolver = "2"
+
+[workspace.dependencies]
+aws-config = "1"
+aws-sdk-dynamodb = "1"
+aws-sdk-ssm = "1"
+lambda_runtime = "0.13"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["full"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["json", "env-filter"] }
