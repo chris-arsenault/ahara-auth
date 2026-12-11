@@ -17,7 +17,10 @@ locals {
   app_registry = {
     default = { policy = "granted", internal = true }
     apps = {
-      account = { policy = "open", internal = false, enrollment = true }
+      account = { policy = "open", internal = false, enrollment = true, name = "Account" }
+      # Test product for API keys (probe.tf). It has no Cognito client, so
+      # open here grants no pool token to anyone.
+      probe = { policy = "open", internal = false, name = "Key probe", resource = local.probe_resource }
     }
   }
 }

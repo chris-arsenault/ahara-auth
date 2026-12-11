@@ -13,7 +13,7 @@ use std::collections::{HashMap, HashSet};
 pub const BREAK_GLASS_USERNAME: &str = "chris";
 
 /// Who may use an app.
-#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, Deserialize, serde::Serialize, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case")]
 pub enum Policy {
     /// Anyone with an account.
@@ -21,6 +21,7 @@ pub enum Policy {
     /// Users who add the app to their own account.
     SelfServe,
     /// Users the operator grants.
+    #[default]
     Granted,
     /// Users the operator grants; not listed to anyone else.
     Hidden,
@@ -34,7 +35,7 @@ impl Policy {
 }
 
 /// Registry entry for one app.
-#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
 pub struct AppEntry {
     pub policy: Policy,
     /// Internal apps make MFA mandatory for every account granted them.
@@ -43,6 +44,16 @@ pub struct AppEntry {
     /// and limits an unenrolled session to enrollment.
     #[serde(default)]
     pub enrollment: bool,
+    /// Display name in the account app.
+    #[serde(default)]
+    pub name: Option<String>,
+    /// Base URL of the product. API-key tokens carry it as `aud`, and the
+    /// product's ALB rule checks it.
+    #[serde(default)]
+    pub resource: Option<String>,
+    /// Scopes an API key for this app may carry.
+    #[serde(default)]
+    pub scopes: Vec<String>,
 }
 
 /// App registry. Apps without an entry use `default`.
@@ -54,8 +65,16 @@ pub struct Registry {
 }
 
 impl Registry {
-    pub fn entry(&self, app_key: &str) -> AppEntry {
-        self.apps.get(app_key).copied().unwrap_or(self.default)
+    pub fn entry(&self, app_key: &str) -> &AppEntry {
+        self.apps.get(app_key).unwrap_or(&self.default)
+    }
+
+    /// The app whose product base URL is `resource`.
+    pub fn app_for_resource(&self, resource: &str) -> Option<&str> {
+        self.apps
+            .iter()
+            .find(|(_, entry)| entry.resource.as_deref() == Some(resource))
+            .map(|(key, _)| key.as_str())
     }
 }
 
@@ -122,6 +141,16 @@ pub fn admit<'a>(
     let app_key = client_map
         .get(client_id)
         .ok_or_else(|| Denial::UnknownClient(client_id.to_string()))?;
+    admit_app(app_key, registry, grants)
+}
+
+/// The policy rule for an app already identified, as the key token endpoint
+/// does from the requested resource.
+pub fn admit_app<'a>(
+    app_key: &'a str,
+    registry: &Registry,
+    grants: &Grants,
+) -> Result<Admitted<'a>, Denial> {
     let entry = registry.entry(app_key);
     if entry.policy.needs_grant() && !grants.contains(app_key) {
         return Err(Denial::NoGrant);

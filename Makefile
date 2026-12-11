@@ -1,6 +1,9 @@
-.PHONY: ci fmt fmt-check lint test terraform-fmt terraform-fmt-check build
+.PHONY: ci fmt fmt-check lint test edge-test terraform-fmt terraform-fmt-check build
 
-ci: lint fmt-check test terraform-fmt-check
+ci: lint fmt-check test edge-test terraform-fmt-check
+
+edge-test:
+	node --test edge/swapper.test.mjs
 
 fmt:
 	cd backend && cargo fmt

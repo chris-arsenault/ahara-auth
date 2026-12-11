@@ -13,7 +13,7 @@ fn entry(policy: Policy, internal: bool) -> AppEntry {
     AppEntry {
         policy,
         internal,
-        enrollment: false,
+        ..AppEntry::default()
     }
 }
 
@@ -21,18 +21,47 @@ fn registry() -> Registry {
     Registry {
         default: entry(Policy::Granted, true),
         apps: HashMap::from([
-            ("arconis".to_string(), entry(Policy::Open, false)),
+            (
+                "arconis".to_string(),
+                AppEntry {
+                    resource: Some("https://arconis.ahara.io".to_string()),
+                    ..entry(Policy::Open, false)
+                },
+            ),
             ("library".to_string(), entry(Policy::SelfServe, false)),
             (
                 "account".to_string(),
                 AppEntry {
-                    policy: Policy::Open,
-                    internal: false,
                     enrollment: true,
+                    ..entry(Policy::Open, false)
                 },
             ),
         ]),
     }
+}
+
+#[test]
+fn resource_identifies_its_app() {
+    let registry = registry();
+    assert_eq!(
+        registry.app_for_resource("https://arconis.ahara.io"),
+        Some("arconis")
+    );
+    assert_eq!(registry.app_for_resource("https://other.ahara.io"), None);
+}
+
+#[test]
+fn admit_app_applies_the_same_rule_as_admit() {
+    let registry = registry();
+    assert_eq!(
+        admit_app("sulion", &registry, &grants(&[])),
+        Err(Denial::NoGrant)
+    );
+    assert!(
+        admit_app("arconis", &registry, &grants(&["sulion"]))
+            .unwrap()
+            .needs_mfa
+    );
 }
 
 fn grants(apps: &[&str]) -> Grants {
@@ -157,5 +186,5 @@ fn registry_parses_the_published_document() {
     assert_eq!(registry.entry("arconis").policy, Policy::Open);
     assert!(registry.entry("account").enrollment);
     assert_eq!(registry.entry("library").policy, Policy::SelfServe);
-    assert_eq!(registry.entry("sulion"), entry(Policy::Granted, true));
+    assert_eq!(registry.entry("sulion"), &entry(Policy::Granted, true));
 }

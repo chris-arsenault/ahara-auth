@@ -10,3 +10,4 @@ rust_dir: backend
 rust_artifacts:
   lambdas:
     - pool-trigger
+    - account-api
