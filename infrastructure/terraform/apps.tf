@@ -29,6 +29,8 @@ locals {
       arconis = { policy = "open", internal = false, name = "Arconis", resource = "https://relay.arconis.ahara.io" }
       # Truck operators sign up themselves; the owner's admin routes check the subject.
       "rolling-local" = { policy = "open", internal = false, name = "Rolling Local", resource = "https://api.rolling-local.ahara.io" }
+      # Same policy as the default; the resource is the plan MCP address the backend requires as aud.
+      sulion = { policy = "granted", internal = true, name = "Sulion", resource = "https://sulion.services.ahara.io/mcp" }
     }
   }
 }
