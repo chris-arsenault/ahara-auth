@@ -27,6 +27,8 @@ locals {
       "vellum-and-vector" = { policy = "open", internal = false, name = "Vellum & Vector", resource = "https://api.maps.ahara.io" }
       # One resource for the relay host: the accounts API, the relay MCP and Delivery's MCP.
       arconis = { policy = "open", internal = false, name = "Arconis", resource = "https://relay.arconis.ahara.io" }
+      # Truck operators sign up themselves; the owner's admin routes check the subject.
+      "rolling-local" = { policy = "open", internal = false, name = "Rolling Local", resource = "https://api.rolling-local.ahara.io" }
     }
   }
 }
