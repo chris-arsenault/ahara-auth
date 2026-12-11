@@ -21,6 +21,10 @@ locals {
       # Test product for API keys (probe.tf). It has no Cognito client, so
       # open here grants no pool token to anyone.
       probe = { policy = "open", internal = false, name = "Key probe", resource = local.probe_resource }
+      # MCP servers chat agents connect to. The resource is the API host; its
+      # ALB rule requires it as aud.
+      tastebase           = { policy = "granted", internal = true, name = "Tastebase", resource = "https://api.tastebase.ahara.io" }
+      "vellum-and-vector" = { policy = "open", internal = false, name = "Vellum & Vector", resource = "https://api.maps.ahara.io" }
     }
   }
 }
