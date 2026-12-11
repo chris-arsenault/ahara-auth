@@ -1,9 +1,11 @@
 [workspace]
-members = ["pool-trigger"]
+members = ["access", "pool-trigger"]
 resolver = "2"
 
 [workspace.dependencies]
+access = { path = "access" }
 aws-config = "1"
+aws-sdk-cognitoidentityprovider = "1"
 aws-sdk-dynamodb = "1"
 aws-sdk-ssm = "1"
 lambda_runtime = "0.13"
