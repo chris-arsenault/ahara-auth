@@ -14,3 +14,9 @@
 - Add the key token endpoint, which issues 15-minute KMS-signed JWTs for
   `ahara_` API keys, and its JWKS.
 - Add the Lambda@Edge key swapper and the `probe.account.ahara.io` test product.
+- Add the RFC 9728 `WWW-Authenticate` challenge to 401s behind the edge.
+- Add chat-agent sign-in: a shared CIMD client and policy, one resource server
+  per product, and the `ahara_apps` access-token claim, set by the pool trigger
+  in `policies` mode on V2 token events. CIMD clients are admitted on
+  account-level checks; the product is checked at the ALB from `aud` and
+  `ahara_apps`.

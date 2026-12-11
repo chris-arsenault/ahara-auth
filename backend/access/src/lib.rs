@@ -12,6 +12,11 @@ use std::collections::{HashMap, HashSet};
 /// owner can sign in even when access data or the registry is wrong.
 pub const BREAK_GLASS_USERNAME: &str = "chris";
 
+/// Access-token claim listing the apps an account may use. Product ALB rules
+/// check it with the `string-array` format (matches when the claim contains
+/// the product's app key).
+pub const APPS_CLAIM: &str = "ahara_apps";
+
 /// Who may use an app.
 #[derive(Clone, Copy, Debug, Default, Deserialize, serde::Serialize, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case")]
@@ -142,6 +147,64 @@ pub fn admit<'a>(
         .get(client_id)
         .ok_or_else(|| Denial::UnknownClient(client_id.to_string()))?;
     admit_app(app_key, registry, grants)
+}
+
+/// Whether a Cognito client ID is a client ID metadata document URL (CIMD).
+/// Such clients are chat agents (claude.ai, ChatGPT, ...); Cognito has already
+/// matched the URL against a CIMD policy. The client ID names the agent, not
+/// the Ahara product, so the product is checked at the ALB from `aud` and the
+/// `ahara_apps` claim.
+pub fn is_metadata_client(client_id: &str) -> bool {
+    client_id.starts_with("https://")
+}
+
+/// An account admitted at sign-in or token issue.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Admission<'a> {
+    /// The app of a registered client; `None` for a CIMD client.
+    pub app_key: Option<&'a str>,
+    /// The account must have MFA enrolled before the token is issued.
+    pub needs_mfa: bool,
+}
+
+/// The policy rule for any client: registered clients go through [`admit`];
+/// CIMD clients are admitted on account-level checks alone (MFA), since the
+/// product is only known from the token's `aud`.
+pub fn admit_client<'a>(
+    client_id: &str,
+    client_map: &'a ClientMap,
+    registry: &Registry,
+    grants: &Grants,
+) -> Result<Admission<'a>, Denial> {
+    if is_metadata_client(client_id) && !client_map.contains_key(client_id) {
+        return Ok(Admission {
+            app_key: None,
+            needs_mfa: needs_mfa(registry, grants),
+        });
+    }
+    let admitted = admit(client_id, client_map, registry, grants)?;
+    Ok(Admission {
+        app_key: Some(admitted.app_key),
+        needs_mfa: admitted.needs_mfa,
+    })
+}
+
+/// Apps the account may use: every open app and every app it holds a grant
+/// for (self-serve additions are grants). Sorted, for the `ahara_apps`
+/// access-token claim that product ALB rules check.
+pub fn allowed_apps(registry: &Registry, grants: &Grants) -> Vec<String> {
+    let open = registry
+        .apps
+        .iter()
+        .filter(|(_, entry)| !entry.policy.needs_grant())
+        .map(|(key, _)| key.clone());
+    let mut apps: Vec<String> = open
+        .chain(grants.iter().cloned())
+        .collect::<HashSet<_>>()
+        .into_iter()
+        .collect();
+    apps.sort();
+    apps
 }
 
 /// The policy rule for an app already identified, as the key token endpoint

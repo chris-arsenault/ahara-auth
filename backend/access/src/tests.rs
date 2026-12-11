@@ -188,3 +188,58 @@ fn registry_parses_the_published_document() {
     assert_eq!(registry.entry("library").policy, Policy::SelfServe);
     assert_eq!(registry.entry("sulion"), &entry(Policy::Granted, true));
 }
+
+const CLAUDE_METADATA: &str = "https://claude.ai/oauth/mcp-oauth-client-metadata";
+
+#[test]
+fn metadata_client_is_admitted_without_naming_an_app() {
+    let map = client_map();
+    let admitted = admit_client(CLAUDE_METADATA, &map, &registry(), &grants(&[])).unwrap();
+    assert_eq!(
+        admitted,
+        Admission {
+            app_key: None,
+            needs_mfa: false
+        }
+    );
+}
+
+#[test]
+fn metadata_client_still_requires_mfa_for_internal_accounts() {
+    let map = client_map();
+    let admitted = admit_client(CLAUDE_METADATA, &map, &registry(), &grants(&["sulion"])).unwrap();
+    assert!(admitted.needs_mfa);
+}
+
+#[test]
+fn registered_clients_keep_the_app_rule_through_admit_client() {
+    let map = client_map();
+    let registry = registry();
+    assert_eq!(
+        admit_client("sulion-client", &map, &registry, &grants(&[])),
+        Err(Denial::NoGrant)
+    );
+    assert_eq!(
+        admit_client("arconis-client", &map, &registry, &grants(&[]))
+            .unwrap()
+            .app_key,
+        Some("arconis")
+    );
+    assert_eq!(
+        admit_client("not-a-url-client", &map, &registry, &grants(&[])),
+        Err(Denial::UnknownClient("not-a-url-client".to_string()))
+    );
+}
+
+#[test]
+fn allowed_apps_are_open_apps_plus_grants_sorted_and_unique() {
+    let registry = registry();
+    assert_eq!(
+        allowed_apps(&registry, &grants(&[])),
+        ["account", "arconis"]
+    );
+    assert_eq!(
+        allowed_apps(&registry, &grants(&["sulion", "library", "arconis"])),
+        ["account", "arconis", "library", "sulion"]
+    );
+}

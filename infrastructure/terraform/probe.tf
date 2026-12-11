@@ -2,8 +2,10 @@
 # Key probe
 # A test product wired only through the shared modules a product uses:
 # alb-api with app claims and key rules, and the edge module with the key
-# swapper. GET /probe echoes the token the ALB accepted. Account app tokens
-# and Ahara API keys for the probe app reach it; anything else gets 401.
+# swapper. GET /probe echoes the token the ALB accepted. Chat-agent tokens
+# bound to the probe resource (CIMD) and Ahara API keys for the probe app reach
+# it; anything else gets 401 with a WWW-Authenticate challenge pointing at
+# /.well-known/oauth-protected-resource.
 # =============================================================================
 
 locals {
@@ -20,10 +22,14 @@ module "probe_api" {
   alb     = module.ctx.alb
   cognito = module.ctx.cognito
 
+  # Pool tokens reach the probe only through a resource binding (chat agents
+  # by CIMD), so the rule checks the product audience and the app claim.
   jwt_claims = [
-    { name = "client_id", values = [aws_cognito_user_pool_client.account.id] },
+    { name = "aud", values = [local.probe_resource] },
+    { name = "ahara_apps", format = "string-array", values = ["probe"] },
     { name = "token_use", values = ["access"] },
   ]
+  protected_resource = { priority = 365 }
   key_auth = {
     issuer   = local.key_issuer
     jwks     = "${local.key_issuer}/.well-known/jwks.json"

@@ -10,6 +10,11 @@ terraform {
       source  = "hashicorp/archive"
       version = "~> 2.7"
     }
+    # CIMD policies: hashicorp/aws has no resource for them.
+    awscc = {
+      source  = "hashicorp/awscc"
+      version = ">= 1.111.0"
+    }
   }
 
   backend "s3" {
@@ -26,6 +31,10 @@ provider "aws" {
   default_tags {
     tags = local.default_tags
   }
+}
+
+provider "awscc" {
+  region = local.aws_region
 }
 
 data "aws_caller_identity" "current" {}

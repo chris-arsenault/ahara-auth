@@ -4,11 +4,11 @@
 
 mod store;
 
-use access::{Denial, Grants, BREAK_GLASS_USERNAME};
+use access::{Denial, Grants, APPS_CLAIM, BREAK_GLASS_USERNAME};
 use lambda_runtime::{service_fn, Error, LambdaEvent};
 use serde::Deserialize;
 use std::env;
-use tracing::info;
+use tracing::{info, warn};
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -17,6 +17,28 @@ struct CognitoEvent {
     user_name: String,
     #[serde(default)]
     user_pool_id: String,
+    #[serde(default)]
+    version: String,
+    #[serde(default)]
+    trigger_source: String,
+}
+
+impl CognitoEvent {
+    /// Pre-token-generation V2 events can add access-token claims; V1 events
+    /// and pre-authentication events cannot.
+    fn takes_access_claims(&self) -> bool {
+        self.version == "2" && self.trigger_source.starts_with("TokenGeneration")
+    }
+}
+
+/// Adds the apps claim to a V2 pre-token-generation response.
+fn with_apps(mut payload: serde_json::Value, apps: Vec<String>) -> serde_json::Value {
+    payload["response"] = serde_json::json!({
+        "claimsAndScopeOverrideDetails": {
+            "accessTokenGeneration": {"claimsToAddOrOverride": {APPS_CLAIM: apps}}
+        }
+    });
+    payload
 }
 
 #[derive(Deserialize)]
@@ -54,14 +76,49 @@ async fn handler(event: LambdaEvent<serde_json::Value>) -> Result<serde_json::Va
 
     if username == BREAK_GLASS_USERNAME {
         info!(username, "Seeded admin access granted");
-        return Ok(payload);
+        return Ok(owner_payload(&cognito, payload).await);
     }
 
     match Mode::from_env()? {
-        Mode::Legacy => check_legacy(&cognito).await?,
-        Mode::Policies => check_policies(&cognito).await?,
+        Mode::Legacy => {
+            check_legacy(&cognito).await?;
+            Ok(payload)
+        }
+        Mode::Policies => {
+            let apps = check_policies(&cognito).await?;
+            Ok(if cognito.takes_access_claims() {
+                with_apps(payload, apps)
+            } else {
+                payload
+            })
+        }
     }
-    Ok(payload)
+}
+
+/// The owner signs in even when the mode or a lookup is broken; only the apps
+/// claim depends on them.
+async fn owner_payload(event: &CognitoEvent, payload: serde_json::Value) -> serde_json::Value {
+    if Mode::from_env().ok() != Some(Mode::Policies) || !event.takes_access_claims() {
+        return payload;
+    }
+    match owner_apps(event).await {
+        Ok(apps) => with_apps(payload, apps),
+        Err(error) => {
+            warn!(username = event.user_name, %error, "Owner apps claim omitted");
+            payload
+        }
+    }
+}
+
+/// Every registered app plus the owner's grants.
+async fn owner_apps(event: &CognitoEvent) -> Result<Vec<String>, Error> {
+    let clients = store::clients().await;
+    let registry = store::registry(clients).await?;
+    let mut grants = store::grants(clients, &event.user_name)
+        .await?
+        .unwrap_or_else(Grants::new);
+    grants.extend(registry.apps.keys().cloned());
+    Ok(access::allowed_apps(&registry, &grants))
 }
 
 async fn check_legacy(event: &CognitoEvent) -> Result<(), Error> {
@@ -75,36 +132,35 @@ async fn check_legacy(event: &CognitoEvent) -> Result<(), Error> {
     Ok(())
 }
 
-async fn check_policies(event: &CognitoEvent) -> Result<(), Error> {
+/// Applies app policies and per-account MFA; returns the apps the account may
+/// use, for the access-token claim.
+async fn check_policies(event: &CognitoEvent) -> Result<Vec<String>, Error> {
     let clients = store::clients().await;
     let client_map = store::client_map(clients).await?;
     let grants = store::grants(clients, &event.user_name)
         .await?
         .unwrap_or_else(Grants::new);
     let registry = store::registry(clients).await?;
-    let admitted = access::admit(
+    let admitted = access::admit_client(
         &event.caller_context.client_id,
         &client_map,
         &registry,
         &grants,
     )?;
+    let app = admitted.app_key.unwrap_or("(metadata client)");
     if admitted.needs_mfa
         && !store::mfa_enrolled(clients, &event.user_pool_id, &event.user_name).await?
     {
-        info!(
-            username = event.user_name,
-            app = admitted.app_key,
-            "MFA required"
-        );
+        info!(username = event.user_name, app, "MFA required");
         return Err(Denial::MfaRequired.into());
     }
     info!(
         username = event.user_name,
-        app = admitted.app_key,
+        app,
         needs_mfa = admitted.needs_mfa,
         "Access granted"
     );
-    Ok(())
+    Ok(access::allowed_apps(&registry, &grants))
 }
 
 /// Runs the Lambda event loop.
@@ -148,6 +204,33 @@ mod tests {
         env::set_var("ACCESS_MODE", "open");
         assert!(Mode::from_env().is_err());
         env::remove_var("ACCESS_MODE");
+    }
+
+    #[test]
+    fn only_v2_token_events_take_the_apps_claim() {
+        let event = |version: &str, source: &str| -> CognitoEvent {
+            serde_json::from_value(serde_json::json!({
+                "version": version, "triggerSource": source,
+                "callerContext": {"clientId": "c"}, "userName": "u"
+            }))
+            .unwrap()
+        };
+        assert!(event("2", "TokenGeneration_HostedAuth").takes_access_claims());
+        assert!(event("2", "TokenGeneration_RefreshTokens").takes_access_claims());
+        assert!(!event("1", "TokenGeneration_HostedAuth").takes_access_claims());
+        assert!(!event("2", "PreAuthentication_Authentication").takes_access_claims());
+    }
+
+    #[test]
+    fn apps_claim_lands_in_the_v2_access_token_response() {
+        let payload = serde_json::json!({"version": "2", "response": {"claimsAndScopeOverrideDetails": null}});
+        let out = with_apps(payload, vec!["arconis".into(), "sulion".into()]);
+        assert_eq!(
+            out["response"]["claimsAndScopeOverrideDetails"]["accessTokenGeneration"]
+                ["claimsToAddOrOverride"]["ahara_apps"],
+            serde_json::json!(["arconis", "sulion"])
+        );
+        assert_eq!(out["version"], "2");
     }
 
     #[tokio::test]

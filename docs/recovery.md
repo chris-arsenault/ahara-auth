@@ -62,6 +62,25 @@ Use the first route that is available.
    - Do not use `aws cognito-idp update-user-pool` with partial arguments. It
      resets every omitted setting to its default, including the triggers.
 
+## Production switch sequence
+
+Each step is one commit, applied by CI and confirmed with "Flip and confirm"
+before the next. Every step except the last two leaves the owner's sign-in
+path identical.
+
+| Step | Repository and change | What changes | Owner check |
+| --- | --- | --- | --- |
+| 1 | `ahara-infra` `services/identity.tf`: `pre_auth_lambda_arn` from SSM `/ahara-auth/pool-trigger/arn` | The pool calls `ahara-auth-pool-trigger` in `legacy` mode, which matches the old trigger | Sulion sign-in |
+| 2 | `ahara-auth` `pool-trigger.tf`: `ACCESS_MODE = "policies"` | Open apps admit accounts without grants; CIMD clients are admitted on account-level checks | Sulion sign-in; a granted internal app |
+| 3 | `ahara-infra` `identity.tf`: `pre_token_version = "V2_0"` on the cognito module | Access tokens carry `ahara_apps` | Sulion sign-in |
+| 4 | `ahara-infra` `identity.tf`: `managed_login_version = 2` on the cognito module | Hosted sign-in pages move to managed login. Every hosted-login client already has a branding (`services/managed-login.tf`). Sulion signs in by SRP and does not use these pages | Sulion sign-in; Grafana and one MCP connector, which use hosted pages |
+| 5 | Owner: TOTP enabled and preferred (`AdminSetUserMFAPreference`, or the account app) and `UserMFASettingList` shows `SOFTWARE_TOKEN_MFA` | Nothing visible under MFA `ON` | `AdminGetUser` output |
+| 6 | `ahara-infra` cognito module: `mfa_configuration = "OPTIONAL"` | Public-only accounts may skip MFA; accounts with internal grants are refused tokens until enrolled | Sulion sign-in still asks for TOTP |
+
+Step 6 relies on behavior observed in the M1 spike: a user with TOTP enabled
+is challenged on every sign-in under `OPTIONAL`, whether or not TOTP is
+preferred, and `VerifySoftwareToken` alone does not enable it.
+
 The trigger function in `ahara-infra` (`ahara-auth-trigger`) stays deployed
 until the ahara-auth trigger has run in production without incident. Until
 then, pointing the pool back at it is always a valid revert.

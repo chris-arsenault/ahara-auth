@@ -22,6 +22,10 @@ Cognito pool.
   run on viewer requests.
 - `infrastructure/terraform/apps.tf`: the app registry, with each app's access
   policy, internal flag and resource URL.
+- `infrastructure/terraform/agents.tf`: chat-agent sign-in. The shared CIMD
+  client and policy (allowed agent metadata URLs) and a resource server for
+  every registry app with a `resource`, which binds that URL into the token's
+  `aud`.
 - `infrastructure/terraform/probe.tf`: `probe.account.ahara.io`, a test product
   wired only through the shared `alb-api` key rules and `edge` module.
 - `scripts/smoke-pool-trigger.sh`: the pre-flip checks, run by the CI `smoke` job.
