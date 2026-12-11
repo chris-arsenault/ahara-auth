@@ -25,6 +25,8 @@ locals {
       # ALB rule requires it as aud.
       tastebase           = { policy = "granted", internal = true, name = "Tastebase", resource = "https://api.tastebase.ahara.io" }
       "vellum-and-vector" = { policy = "open", internal = false, name = "Vellum & Vector", resource = "https://api.maps.ahara.io" }
+      # One resource for the relay host: the accounts API, the relay MCP and Delivery's MCP.
+      arconis = { policy = "open", internal = false, name = "Arconis", resource = "https://relay.arconis.ahara.io" }
     }
   }
 }
