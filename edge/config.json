@@ -1,4 +1,4 @@
 {
   "tokenUrl": "https://api.account.ahara.io/token",
-  "timeoutMs": 3000
+  "timeoutMs": 4500
 }
