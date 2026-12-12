@@ -103,17 +103,7 @@ module "account_api" {
       # Caps the token endpoint's request rate along with everything else.
       reserved_concurrent_executions = 10
       routes = [
-        {
-          priority = 360
-          paths = [
-            "/health",
-            "/.well-known/jwks.json",
-            "/.well-known/oauth-authorization-server",
-            "/.well-known/openid-configuration",
-          ]
-          methods       = ["GET"]
-          authenticated = false
-        },
+        { priority = 360, paths = ["/health", "/.well-known/*"], methods = ["GET"], authenticated = false },
         { priority = 361, paths = ["/token"], methods = ["POST"], authenticated = false },
         { priority = 362, paths = ["/*"], authenticated = true },
       ]
