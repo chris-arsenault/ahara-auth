@@ -80,7 +80,7 @@ Step 6 relies on behavior observed in the M1 spike: a user with TOTP enabled
 is challenged on every sign-in under `OPTIONAL`, whether or not TOTP is
 preferred, and `VerifySoftwareToken` alone does not enable it.
 
-Steps 1 to 4 are live. The trigger ahara-infra ran before step 1 is deleted:
+Steps 1 to 6 are live (step 6: ahara-infra `1432c8b`). The trigger ahara-infra ran before step 1 is deleted:
 from step 3 on, every product's ALB rule requires the `ahara_apps` claim, which
 only `ahara-auth-pool-trigger` adds, so reverting means reverting the
 `ahara-auth` commit that broke it.

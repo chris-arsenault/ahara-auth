@@ -1,6 +1,7 @@
 /**
  * Managed-login session: authorization code + PKCE against the Cognito
- * domain, tokens in sessionStorage, refresh shortly before expiry.
+ * domain, tokens in localStorage so the session survives closing the tab,
+ * refresh shortly before expiry.
  */
 import { defaultFetch, postForm, type FetchLike } from "./apiCore";
 import type { AppConfig } from "./config";
@@ -192,7 +193,7 @@ export class Session {
 export function browserSession(config: AppConfig): Session {
   return new Session({
     config,
-    storage: window.sessionStorage,
+    storage: window.localStorage,
     navigate: (url) => window.location.assign(url),
     now: () => Date.now(),
     fetchImpl: defaultFetch,
