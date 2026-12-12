@@ -18,6 +18,8 @@ locals {
     SIGNING_KEY_ARN = aws_kms_key.key_signing.arn
     SIGNING_KID     = aws_kms_key.key_signing.key_id
     ISSUER          = local.key_issuer
+    COGNITO_DOMAIN  = "https://${module.ctx.cognito.domain}"
+    COGNITO_ISSUER  = module.ctx.cognito.issuer
     ALLOWED_ORIGIN  = "https://${local.account_hostname}"
   }
 }
@@ -101,7 +103,17 @@ module "account_api" {
       # Caps the token endpoint's request rate along with everything else.
       reserved_concurrent_executions = 10
       routes = [
-        { priority = 360, paths = ["/health", "/.well-known/jwks.json"], methods = ["GET"], authenticated = false },
+        {
+          priority = 360
+          paths = [
+            "/health",
+            "/.well-known/jwks.json",
+            "/.well-known/oauth-authorization-server",
+            "/.well-known/openid-configuration",
+          ]
+          methods       = ["GET"]
+          authenticated = false
+        },
         { priority = 361, paths = ["/token"], methods = ["POST"], authenticated = false },
         { priority = 362, paths = ["/*"], authenticated = true },
       ]
@@ -120,4 +132,12 @@ resource "aws_ssm_parameter" "key_jwks" {
   name  = "/${local.prefix}/key-jwks"
   type  = "String"
   value = "${local.key_issuer}/.well-known/jwks.json"
+}
+
+# Published for MCP protected resource metadata: serves Cognito's endpoints
+# with public-client ("none") CIMD support advertised.
+resource "aws_ssm_parameter" "agent_issuer" {
+  name  = "/${local.prefix}/agent-issuer"
+  type  = "String"
+  value = local.key_issuer
 }

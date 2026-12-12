@@ -23,8 +23,13 @@ Every app signs in through the shared Cognito pool, and Auth0 is retired.
 
 - **Chat agents** sign in by client ID metadata document (CIMD) through one
   shared app client whose policy lists the allowed agent metadata URLs
-  (`infrastructure/terraform/agents.tf`). Each app with an MCP server has a
-  `resource` in the app registry, which the pool binds into the token's `aud`.
+  (`infrastructure/terraform/agents.tf`). Each MCP endpoint has its full URL
+  registered as a Cognito resource server so RFC 8707 `resource` binding sets
+  `aud`. Because Cognito's own OIDC discovery omits `"none"` from
+  `token_endpoint_auth_methods_supported`, `api.account.ahara.io` serves the
+  shared RFC 8414 discovery document (published as `/ahara-auth/agent-issuer`)
+  with `"none"` included while pointing authorize, token and JWKS straight at
+  the Cognito pool.
 - **Access** is decided by the pool trigger from the app registry
   (`apps.tf`: policy `granted`, `open` or `self-serve`) and grants, and adds
   the `ahara_apps` claim. MFA is required for any account with access to an

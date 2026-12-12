@@ -24,14 +24,24 @@ locals {
   agent_metadata_url_patterns = [
     "https://claude.ai/*",
     "https://chatgpt.com/*",
+    "https://antigravity.google/oauth/client-metadata.json",
   ]
 
-  # Products a chat agent or an API key can get a token for: every registry
-  # app with a resource URL.
-  product_resources = {
-    for key, app in local.app_registry.apps : key => app.resource
-    if try(app.resource, null) != null
-  }
+  # Keep each product's base resource for API keys and web/CLI audiences, and
+  # register the full MCP endpoint URLs that clients send as RFC 8707 resource
+  # indicators.
+  product_resources = merge(
+    {
+      for key, app in local.app_registry.apps : key => app.resource
+      if try(app.resource, null) != null
+    },
+    {
+      arconis-mcp           = "${local.app_registry.apps.arconis.resource}/mcp"
+      arconis-delivery-mcp  = "${local.app_registry.apps.arconis.resource}/delivery/mcp"
+      tastebase-mcp         = "${local.app_registry.apps.tastebase.resource}/mcp"
+      vellum-and-vector-mcp = "${local.app_registry.apps["vellum-and-vector"].resource}/mcp"
+    }
+  )
 }
 
 resource "aws_cognito_user_pool_client" "agents" {

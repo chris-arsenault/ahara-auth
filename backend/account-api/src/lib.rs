@@ -1,13 +1,14 @@
 //! Account API at api.account.ahara.io: the account's apps, MFA status and API
 //! keys, the operator's grants admin, and the key token endpoint with its JWKS.
 //!
-//! Routes other than `/token`, `/.well-known/jwks.json` and `/health` sit
+//! Routes other than `/token`, `/.well-known/*` and `/health` sit
 //! behind an ALB `jwt-validation` rule for the account app's client.
 
 mod account;
 mod admin;
 pub mod caller;
 mod error;
+mod oauth;
 mod probe;
 mod store;
 mod token;
@@ -20,7 +21,7 @@ use std::env;
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 use tokio::sync::OnceCell;
-use tower_http::cors::CorsLayer;
+use tower_http::cors::{Any, CorsLayer};
 
 pub struct Config {
     pub access_table: String,
@@ -30,6 +31,8 @@ pub struct Config {
     pub signing_key_arn: String,
     pub signing_kid: String,
     pub issuer: String,
+    pub cognito_domain: String,
+    pub cognito_issuer: String,
     pub allowed_origin: String,
 }
 
@@ -44,6 +47,8 @@ impl Config {
             signing_key_arn: var("SIGNING_KEY_ARN")?,
             signing_kid: var("SIGNING_KID")?,
             issuer: var("ISSUER")?,
+            cognito_domain: var("COGNITO_DOMAIN")?,
+            cognito_issuer: var("COGNITO_ISSUER")?,
             allowed_origin: var("ALLOWED_ORIGIN")?,
         })
     }
@@ -71,7 +76,17 @@ pub fn router(state: Arc<State>) -> Result<Router, Error> {
         .allow_origin(origin)
         .allow_methods([Method::GET, Method::POST, Method::PUT, Method::DELETE])
         .allow_headers([header::AUTHORIZATION, header::CONTENT_TYPE]);
-    Ok(Router::new()
+    let discovery_cors = CorsLayer::new()
+        .allow_origin(Any)
+        .allow_methods([Method::GET]);
+    let discovery_routes = Router::new()
+        .route(
+            "/.well-known/oauth-authorization-server",
+            get(oauth::discovery),
+        )
+        .route("/.well-known/openid-configuration", get(oauth::discovery))
+        .layer(discovery_cors);
+    let api_routes = Router::new()
         .route("/health", get(|| async { "ok" }))
         .route("/token", post(token::exchange))
         .route("/.well-known/jwks.json", get(token::jwks))
@@ -89,8 +104,8 @@ pub fn router(state: Arc<State>) -> Result<Router, Error> {
             "/admin/users/{username}",
             put(admin::upsert_user).delete(admin::delete_user),
         )
-        .layer(cors)
-        .with_state(state))
+        .layer(cors);
+    Ok(api_routes.merge(discovery_routes).with_state(state))
 }
 
 pub async fn run() -> Result<(), Error> {
