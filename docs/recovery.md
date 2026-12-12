@@ -32,10 +32,8 @@ trigger's behavior, needs all of the following first:
    requires:
    - The owner's events return the payload unchanged.
    - A user with no grant is refused, and so is an unknown client.
-   - Every result matches the ahara-infra trigger, while that trigger exists.
    - Cognito may invoke the function from the shared pool.
-   The grant path for other users is covered by the unit tests. Matching the
-   reference trigger covers it in production.
+   The grant path for other users is covered by the unit tests.
 4. The change is a single commit that `git revert` undoes completely.
 5. The owner is available to sign in to Sulion right after the apply.
 
@@ -55,8 +53,9 @@ Use the first route that is available.
    that made the change, either `ahara-infra` or `ahara-auth`. The revert's push
    to `main` re-applies. This needs only a GitHub sign-in.
 2. **AWS console.** Open Cognito, then the user pool, then Extensions, then
-   Lambda triggers. Set Pre authentication and Pre token generation back to the
-   previous function, or set Sign-in, then Multi-factor authentication, back to
+   Lambda triggers. Remove Pre authentication and Pre token generation (owner
+   sign-in needs neither; products refuse tokens without `ahara_apps` until
+   they are restored), or set Sign-in, then Multi-factor authentication, back to
    Required. Afterwards, revert the commit too, so the next Terraform apply does
    not undo the fix.
    - Do not use `aws cognito-idp update-user-pool` with partial arguments. It
@@ -81,6 +80,7 @@ Step 6 relies on behavior observed in the M1 spike: a user with TOTP enabled
 is challenged on every sign-in under `OPTIONAL`, whether or not TOTP is
 preferred, and `VerifySoftwareToken` alone does not enable it.
 
-The trigger function in `ahara-infra` (`ahara-auth-trigger`) stays deployed
-until the ahara-auth trigger has run in production without incident. Until
-then, pointing the pool back at it is always a valid revert.
+Steps 1 to 4 are live. The trigger ahara-infra ran before step 1 is deleted:
+from step 3 on, every product's ALB rule requires the `ahara_apps` claim, which
+only `ahara-auth-pool-trigger` adds, so reverting means reverting the
+`ahara-auth` commit that broke it.

@@ -34,4 +34,4 @@ jobs:
           role-session-name: GitHubActions-${{ github.run_id }}
           aws-region: us-east-1
       - name: Test pool trigger
-        run: ./scripts/smoke-pool-trigger.sh ahara-auth-pool-trigger ahara-auth-trigger
+        run: ./scripts/smoke-pool-trigger.sh ahara-auth-pool-trigger
