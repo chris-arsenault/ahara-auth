@@ -26,10 +26,13 @@ Every app signs in through the shared Cognito pool, and Auth0 is retired.
   (`infrastructure/terraform/agents.tf`). Each MCP endpoint has its full URL
   registered as a Cognito resource server so RFC 8707 `resource` binding sets
   `aud`. Because Cognito's own OIDC discovery omits `"none"` from
-  `token_endpoint_auth_methods_supported`, `api.account.ahara.io` serves the
-  shared RFC 8414 discovery document (published as `/ahara-auth/agent-issuer`)
-  with `"none"` included while pointing authorize, token and JWKS straight at
-  the Cognito pool.
+  `token_endpoint_auth_methods_supported` and rejects ChatGPT's
+  `private_key_jwt` CIMD document despite its `"none"` support,
+  `api.account.ahara.io` serves the shared RFC 8414 discovery document
+  (published as `/ahara-auth/agent-issuer`) and thin `/oauth/authorize`,
+  `/oauth/token`, and `/oauth/revoke` pass-throughs that normalize only
+  ChatGPT's `client_id` to a public-client (`"none"`) mirror under
+  `/oauth/clients/chatgpt/*` while Cognito still owns sign-in, MFA and tokens.
 - **Access** is decided by the pool trigger from the app registry
   (`apps.tf`: policy `granted`, `open` or `self-serve`) and grants, and adds
   the `ahara_apps` claim. MFA is required for any account with access to an

@@ -25,6 +25,7 @@ locals {
     "https://claude.ai/*",
     "https://chatgpt.com/*",
     "https://antigravity.google/oauth/client-metadata.json",
+    "https://${local.account_api_host}/oauth/clients/chatgpt/*",
   ]
 
   # Keep each product's base resource for API keys and web/CLI audiences, and

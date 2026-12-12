@@ -19,7 +19,7 @@ use axum::Router;
 use lambda_http::Error;
 use std::env;
 use std::sync::Arc;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tokio::sync::OnceCell;
 use tower_http::cors::{Any, CorsLayer};
 
@@ -60,6 +60,7 @@ pub struct State {
     pub ssm: aws_sdk_ssm::Client,
     pub cognito: aws_sdk_cognitoidentityprovider::Client,
     pub kms: aws_sdk_kms::Client,
+    pub http: reqwest::Client,
     pub jwks: OnceCell<serde_json::Value>,
 }
 
@@ -78,13 +79,25 @@ pub fn router(state: Arc<State>) -> Result<Router, Error> {
         .allow_headers([header::AUTHORIZATION, header::CONTENT_TYPE]);
     let discovery_cors = CorsLayer::new()
         .allow_origin(Any)
-        .allow_methods([Method::GET]);
+        .allow_methods([Method::GET, Method::POST])
+        .allow_headers([header::AUTHORIZATION, header::CONTENT_TYPE]);
     let discovery_routes = Router::new()
         .route(
             "/.well-known/oauth-authorization-server",
             get(oauth::discovery),
         )
         .route("/.well-known/openid-configuration", get(oauth::discovery))
+        .route("/oauth/authorize", get(oauth::authorize))
+        .route("/oauth/token", post(oauth::token))
+        .route("/oauth/revoke", post(oauth::revoke))
+        .route(
+            "/oauth/clients/chatgpt/client.json",
+            get(oauth::chatgpt_stable_client),
+        )
+        .route(
+            "/oauth/clients/chatgpt/{id}/client.json",
+            get(oauth::chatgpt_callback_client),
+        )
         .layer(discovery_cors);
     let api_routes = Router::new()
         .route("/health", get(|| async { "ok" }))
@@ -117,12 +130,17 @@ pub async fn run() -> Result<(), Error> {
         .without_time()
         .init();
     let aws = aws_config::load_defaults(aws_config::BehaviorVersion::latest()).await;
+    let http = reqwest::Client::builder()
+        .timeout(Duration::from_secs(10))
+        .redirect(reqwest::redirect::Policy::none())
+        .build()?;
     let state = Arc::new(State {
         config: Config::from_env()?,
         ddb: aws_sdk_dynamodb::Client::new(&aws),
         ssm: aws_sdk_ssm::Client::new(&aws),
         cognito: aws_sdk_cognitoidentityprovider::Client::new(&aws),
         kms: aws_sdk_kms::Client::new(&aws),
+        http,
         jwks: OnceCell::new(),
     });
     lambda_http::run(router(state)?).await
