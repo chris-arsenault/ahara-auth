@@ -7,6 +7,7 @@ Cognito pool.
 
 - [docs/recovery.md](docs/recovery.md): reverting a pool change and the checks
   that must pass before one.
+- [docs/adr/](docs/adr/README.md): architecture decisions.
 - `backend/access/`: app access decisions (policies, grants, per-account MFA),
   shared by the trigger and the token endpoint.
 - `backend/pool-trigger/`: the Cognito pre-authentication and
