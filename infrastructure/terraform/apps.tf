@@ -24,6 +24,7 @@ locals {
       # MCP servers chat agents connect to. Base API resources cover API keys
       # and non-MCP clients; agents.tf also registers each full /mcp URL.
       tastebase           = { policy = "granted", internal = true, name = "Tastebase", resource = "https://api.tastebase.ahara.io" }
+      pathiel             = { policy = "granted", internal = true, name = "Pathiel", resource = "https://api.pathiel.ahara.io" }
       "vellum-and-vector" = { policy = "open", internal = false, name = "Vellum & Vector", resource = "https://api.maps.ahara.io" }
       arconis             = { policy = "open", internal = false, name = "Arconis", resource = "https://relay.arconis.ahara.io" }
       # Truck operators sign up themselves; the owner's admin routes check the subject.
