@@ -20,3 +20,5 @@
   in `policies` mode on V2 token events. CIMD clients are admitted on
   account-level checks; the product is checked at the ALB from `aud` and
   `ahara_apps`.
+- Register Linkdrop (`linkdrop-app`) with its REST API as resource, so API keys
+  can include it.
