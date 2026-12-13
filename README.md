@@ -5,7 +5,8 @@ Cognito pool.
 
 ## Contents
 
-- [docs/adr/](docs/adr/README.md): architecture decisions.
+- [docs/](docs/README.md): topic references, including the
+  [account app](docs/account.md), and [architecture decisions](docs/adr/README.md).
 - `backend/access/`: app access decisions (policies, grants, per-account MFA),
   shared by the trigger and the token endpoint.
 - `backend/pool-trigger/`: the Cognito pre-authentication and
@@ -18,6 +19,8 @@ Cognito pool.
   MFA status and keys, the operator grants admin, `POST /token` and
   `/.well-known/jwks.json`. Operators list every registry app at
   `/admin/apps` to grant it.
+- `frontend/`: the account app at `account.ahara.io`: apps, API keys,
+  authenticator and passkey enrollment, operator grants.
 - `edge/`: the Lambda@Edge key swapper that product CloudFront distributions
   run on viewer requests.
 - `infrastructure/terraform/apps.tf`: the app registry, with each app's access

@@ -3,12 +3,11 @@
 ## Unreleased
 
 - Scaffold the repository, CI and Terraform root.
-- Document pool-change recovery and pre-flip checks.
 - Port the pool trigger from `ahara-infra` unchanged, as `ahara-auth-pool-trigger`,
-  with a CI smoke job comparing it to the original.
+  with a CI smoke job against the deployed function.
 - Add app access policies (`open`, `self-serve`, `granted`, `hidden`) and
-  per-account MFA to the pool trigger behind `ACCESS_MODE=policies`; the
-  deployed mode stays `legacy`.
+  per-account MFA to the pool trigger behind `ACCESS_MODE=policies`, the
+  deployed mode.
 - Add the account API: apps, MFA status, API keys and the operator grants admin
   ported from `ahara-business`.
 - Add the key token endpoint, which issues 15-minute KMS-signed JWTs for
@@ -26,5 +25,8 @@
   bound to; Arconis keys reach MCP through `mcp.arconis.ahara.io`.
 - Offer every registry app when the operator grants access (`GET /admin/apps`),
   not only the apps the operator holds.
+- Add passkey enrollment to the account app's Security view: Cognito's
+  managed registration saves a passkey in 1Password or another manager, and
+  the account keeps its authenticator app.
 - Remove the `probe.account.ahara.io` test product; real products now take API
   keys.
