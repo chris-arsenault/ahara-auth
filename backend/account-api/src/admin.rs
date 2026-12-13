@@ -59,6 +59,17 @@ pub async fn list_users(
     Ok(Json(users))
 }
 
+/// Every registry app the operator may grant, granted to the caller or not.
+pub async fn list_apps(
+    Extract(state): Extract<Arc<State>>,
+    headers: HeaderMap,
+) -> ApiResult<Json<Vec<crate::account::AppView>>> {
+    require_operator(&state, &headers).await?;
+    Ok(Json(crate::account::registry_apps(
+        &state.registry().await?,
+    )))
+}
+
 pub async fn upsert_user(
     Extract(state): Extract<Arc<State>>,
     headers: HeaderMap,

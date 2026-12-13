@@ -2,7 +2,7 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fakeAccountApi } from "./accountApi.testSupport";
+import { fakeAccountApi, sampleApps } from "./accountApi.testSupport";
 import { AppAuthorizationsView } from "./appAuthorizations";
 import type { AccountUser } from "./types";
 
@@ -113,5 +113,31 @@ describe("AppAuthorizationsView", () => {
     await user.type(screen.getByLabelText("Username"), "x");
     await user.click(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("operator only");
+  });
+});
+
+describe("AppAuthorizationsView catalog", () => {
+  it("offers every registry app, including ones the operator does not hold", async () => {
+    const user = userEvent.setup();
+    const apiClient = fakeAccountApi({
+      listUsers: vi.fn(async () => users),
+      listAppCatalog: vi.fn(async () => [
+        ...sampleApps,
+        {
+          key: "pathiel",
+          name: "Pathiel",
+          url: "https://api.pathiel.ahara.io",
+          policy: "granted" as const,
+          granted: false,
+          selfServe: false,
+        },
+      ]),
+    });
+    render(<AppAuthorizationsView apiClient={apiClient} />);
+
+    expect(await screen.findByText("chris")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Add" }));
+    expect(screen.getByLabelText("Pathiel")).toBeInTheDocument();
+    expect(apiClient.listApps).not.toHaveBeenCalled();
   });
 });

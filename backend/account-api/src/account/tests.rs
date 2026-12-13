@@ -75,6 +75,13 @@ fn granted_and_hidden_apps_appear_once_granted() {
     );
 }
 
+#[test]
+fn operator_sees_every_registry_app_but_the_account_app() {
+    let views = registry_apps(&registry());
+    assert_eq!(keys_of(&views), ["arconis", "library", "secret", "sulion"]);
+    assert!(views.iter().all(|view| !view.granted));
+}
+
 fn request(apps: &[&str], scopes: &[&str], days: u64) -> CreateKey {
     CreateKey {
         name: "laptop".into(),

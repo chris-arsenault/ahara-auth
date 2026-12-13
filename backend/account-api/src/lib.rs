@@ -9,7 +9,6 @@ mod admin;
 pub mod caller;
 mod error;
 mod oauth;
-mod probe;
 mod store;
 mod token;
 
@@ -103,7 +102,6 @@ pub fn router(state: Arc<State>) -> Result<Router, Error> {
         .route("/health", get(|| async { "ok" }))
         .route("/token", post(token::exchange))
         .route("/.well-known/jwks.json", get(token::jwks))
-        .route("/probe", get(probe::probe))
         .route("/me", get(account::me))
         .route("/apps", get(account::apps))
         .route(
@@ -112,6 +110,7 @@ pub fn router(state: Arc<State>) -> Result<Router, Error> {
         )
         .route("/keys", get(account::list_keys).post(account::create_key))
         .route("/keys/{id}", delete(account::revoke_key))
+        .route("/admin/apps", get(admin::list_apps))
         .route("/admin/users", get(admin::list_users))
         .route(
             "/admin/users/{username}",

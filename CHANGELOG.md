@@ -24,3 +24,7 @@
   can include it.
 - Let a registry app list `key_resources`, further hosts its API keys may be
   bound to; Arconis keys reach MCP through `mcp.arconis.ahara.io`.
+- Offer every registry app when the operator grants access (`GET /admin/apps`),
+  not only the apps the operator holds.
+- Remove the `probe.account.ahara.io` test product; real products now take API
+  keys.

@@ -31,6 +31,8 @@ export type AccountApi = {
   listKeys: () => Promise<ApiKey[]>;
   createKey: (request: CreateKeyRequest) => Promise<CreatedApiKey>;
   revokeKey: (id: string) => Promise<void>;
+  /** Every registry app, for the operator granting access. */
+  listAppCatalog: () => Promise<AppEntry[]>;
   listUsers: () => Promise<AccountUser[]>;
   upsertUser: (
     username: string,
@@ -70,6 +72,7 @@ export class AccountApiClient implements AccountApi {
     this.request<CreatedApiKey>("/keys", { method: "POST", body: request });
   revokeKey = (id: string) =>
     this.request<void>(`/keys/${segment(id)}`, { method: "DELETE" });
+  listAppCatalog = () => this.request<AppEntry[]>("/admin/apps");
   listUsers = () => this.request<AccountUser[]>("/admin/users");
   upsertUser = (username: string, request: UpsertAccountUserRequest) =>
     this.request<AccountUser>(`/admin/users/${segment(username)}`, {

@@ -3,7 +3,7 @@ import type { AccountUser, AppEntry, UpsertAccountUserRequest } from "./types";
 
 export type AppAuthorizationsApi = Pick<
   AccountApi,
-  "listUsers" | "upsertUser" | "deleteUser" | "listApps"
+  "listUsers" | "upsertUser" | "deleteUser" | "listAppCatalog"
 >;
 
 /** The break-glass account: always admitted, never deleted from here. */
@@ -24,8 +24,8 @@ export type Draft = {
 };
 
 /**
- * Apps the operator can grant: the registry apps the account API lists,
- * plus any app key already present in someone's grants.
+ * Apps the operator can grant: every registry app, plus any app key already
+ * present in someone's grants.
  */
 export function buildCatalog(
   apps: AppEntry[],

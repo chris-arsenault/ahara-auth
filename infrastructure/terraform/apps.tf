@@ -18,9 +18,6 @@ locals {
     default = { policy = "granted", internal = true }
     apps = {
       account = { policy = "open", internal = false, enrollment = true, name = "Account" }
-      # Test product for API keys (probe.tf). It has no Cognito client, so
-      # open here grants no pool token to anyone.
-      probe = { policy = "open", internal = false, name = "Key probe", resource = local.probe_resource }
       # MCP servers chat agents connect to. Base API resources cover API keys
       # and non-MCP clients; agents.tf also registers each full /mcp URL.
       tastebase           = { policy = "granted", internal = true, name = "Tastebase", resource = "https://api.tastebase.ahara.io" }

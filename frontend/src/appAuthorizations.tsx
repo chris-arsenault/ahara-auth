@@ -21,7 +21,7 @@ function useAccountsAdmin(apiClient: AppAuthorizationsApi) {
   const load = useCallback(async () => {
     const [users, apps] = await Promise.all([
       apiClient.listUsers(),
-      apiClient.listApps(),
+      apiClient.listAppCatalog(),
     ]);
     return { users, catalog: buildCatalog(apps, users) };
   }, [apiClient]);

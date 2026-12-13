@@ -108,6 +108,25 @@ pub fn visible_apps(registry: &Registry, record: &AccessRecord) -> Vec<AppView> 
         .collect()
 }
 
+/// Every registry app but the account app, for the operator granting access.
+pub fn registry_apps(registry: &Registry) -> Vec<AppView> {
+    let mut views: Vec<AppView> = registry
+        .apps
+        .iter()
+        .filter(|(_, entry)| !entry.enrollment)
+        .map(|(key, entry)| AppView {
+            key: key.clone(),
+            name: entry.name.clone().unwrap_or_else(|| key.clone()),
+            url: entry.resource.clone(),
+            policy: entry.policy,
+            granted: false,
+            self_serve: entry.policy == Policy::SelfServe,
+        })
+        .collect();
+    views.sort_by(|a, b| a.key.cmp(&b.key));
+    views
+}
+
 pub async fn apps(
     Extract(state): Extract<Arc<State>>,
     headers: HeaderMap,

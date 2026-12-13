@@ -16,7 +16,8 @@ Cognito pool.
   for.
 - `backend/account-api/`: `api.account.ahara.io`. It serves the account's apps,
   MFA status and keys, the operator grants admin, `POST /token` and
-  `/.well-known/jwks.json`.
+  `/.well-known/jwks.json`. Operators list every registry app at
+  `/admin/apps` to grant it.
 - `edge/`: the Lambda@Edge key swapper that product CloudFront distributions
   run on viewer requests.
 - `infrastructure/terraform/apps.tf`: the app registry, with each app's access
@@ -26,8 +27,6 @@ Cognito pool.
   client and policy (allowed agent metadata URLs) and a resource server for
   every registry app with a `resource`, which binds that URL into the token's
   `aud`.
-- `infrastructure/terraform/probe.tf`: `probe.account.ahara.io`, a test product
-  wired only through the shared `alb-api` key rules and `edge` module.
 - `scripts/smoke-pool-trigger.sh`: deployed trigger checks run by the CI `smoke` job.
 - `infrastructure/terraform/`: this repository's AWS resources, state
   `projects/ahara-auth.tfstate`.

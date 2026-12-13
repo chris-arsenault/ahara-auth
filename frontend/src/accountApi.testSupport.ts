@@ -56,6 +56,7 @@ export function fakeAccountApi(
       throw new Error("createKey not stubbed");
     }),
     revokeKey: vi.fn(async () => undefined),
+    listAppCatalog: vi.fn(async () => sampleApps),
     listUsers: vi.fn(async () => []),
     upsertUser: vi.fn(async (username) => ({
       username,
