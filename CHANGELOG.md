@@ -22,3 +22,5 @@
   `ahara_apps`.
 - Register Linkdrop (`linkdrop-app`) with its REST API as resource, so API keys
   can include it.
+- Let a registry app list `key_resources`, further hosts its API keys may be
+  bound to; Arconis keys reach MCP through `mcp.arconis.ahara.io`.

@@ -26,7 +26,9 @@ locals {
       tastebase           = { policy = "granted", internal = true, name = "Tastebase", resource = "https://api.tastebase.ahara.io" }
       pathiel             = { policy = "granted", internal = true, name = "Pathiel", resource = "https://api.pathiel.ahara.io" }
       "vellum-and-vector" = { policy = "open", internal = false, name = "Vellum & Vector", resource = "https://api.maps.ahara.io" }
-      arconis             = { policy = "open", internal = false, name = "Arconis", resource = "https://relay.arconis.ahara.io" }
+      # The relay host carries WebSockets and stays off CloudFront; API keys
+      # reach Arconis MCP through mcp.arconis.ahara.io, which the edge fronts.
+      arconis = { policy = "open", internal = false, name = "Arconis", resource = "https://relay.arconis.ahara.io", key_resources = ["https://mcp.arconis.ahara.io"] }
       # Truck operators sign up themselves; the owner's admin routes check the subject.
       "rolling-local" = { policy = "open", internal = false, name = "Rolling Local", resource = "https://api.rolling-local.ahara.io" }
       # Same policy as the default; the resource is the REST API that API keys reach.

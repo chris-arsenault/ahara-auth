@@ -25,6 +25,7 @@ fn registry() -> Registry {
                 "arconis".to_string(),
                 AppEntry {
                     resource: Some("https://arconis.ahara.io".to_string()),
+                    key_resources: vec!["https://mcp.arconis.ahara.io".to_string()],
                     ..entry(Policy::Open, false)
                 },
             ),
@@ -45,6 +46,10 @@ fn resource_identifies_its_app() {
     let registry = registry();
     assert_eq!(
         registry.app_for_resource("https://arconis.ahara.io"),
+        Some("arconis")
+    );
+    assert_eq!(
+        registry.app_for_resource("https://mcp.arconis.ahara.io"),
         Some("arconis")
     );
     assert_eq!(registry.app_for_resource("https://other.ahara.io"), None);

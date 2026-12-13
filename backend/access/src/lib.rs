@@ -56,6 +56,11 @@ pub struct AppEntry {
     /// product's ALB rule checks it.
     #[serde(default)]
     pub resource: Option<String>,
+    /// Further base URLs API-key tokens may be bound to: hosts the edge
+    /// fronts for keys apart from `resource`, such as an MCP host kept off a
+    /// WebSocket host.
+    #[serde(default)]
+    pub key_resources: Vec<String>,
     /// Scopes an API key for this app may carry.
     #[serde(default)]
     pub scopes: Vec<String>,
@@ -74,11 +79,15 @@ impl Registry {
         self.apps.get(app_key).unwrap_or(&self.default)
     }
 
-    /// The app whose product base URL is `resource`.
+    /// The app whose product base URL, or one of whose key resources, is
+    /// `resource`.
     pub fn app_for_resource(&self, resource: &str) -> Option<&str> {
         self.apps
             .iter()
-            .find(|(_, entry)| entry.resource.as_deref() == Some(resource))
+            .find(|(_, entry)| {
+                entry.resource.as_deref() == Some(resource)
+                    || entry.key_resources.iter().any(|r| r == resource)
+            })
             .map(|(key, _)| key.as_str())
     }
 }

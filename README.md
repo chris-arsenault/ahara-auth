@@ -20,7 +20,8 @@ Cognito pool.
 - `edge/`: the Lambda@Edge key swapper that product CloudFront distributions
   run on viewer requests.
 - `infrastructure/terraform/apps.tf`: the app registry, with each app's access
-  policy, internal flag and resource URL.
+  policy, internal flag, resource URL and any further `key_resources`, hosts the
+  edge fronts for API keys apart from the resource.
 - `infrastructure/terraform/agents.tf`: chat-agent sign-in. The shared CIMD
   client and policy (allowed agent metadata URLs) and a resource server for
   every registry app with a `resource`, which binds that URL into the token's
