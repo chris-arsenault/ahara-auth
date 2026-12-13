@@ -1,5 +1,5 @@
 /**
- * TOTP enrollment against the Cognito user API, authorized by the signed-in
+ * MFA enrollment against the Cognito user API, authorized by the signed-in
  * user's access token (scope aws.cognito.signin.user.admin). No SDK.
  */
 import { ApiClientError, postJson, type FetchLike } from "./apiCore";
@@ -11,6 +11,8 @@ export type MfaApi = {
   verifySoftwareToken: (code: string, deviceName: string) => Promise<void>;
   /** Makes TOTP the enabled, preferred MFA method. */
   preferSoftwareToken: () => Promise<void>;
+  /** Confirms a passkey exists and enables its use alongside authenticator MFA. */
+  finishPasskeySetup: () => Promise<boolean>;
 };
 
 export type CognitoMfaDeps = {
@@ -48,6 +50,29 @@ export class CognitoMfaClient implements MfaApi {
     await this.call("SetUserMFAPreference", {
       SoftwareTokenMfaSettings: { Enabled: true, PreferredMfa: true },
     });
+  };
+
+  finishPasskeySetup = async () => {
+    const { Credentials = [] } = await this.call<
+      Partial<{ Credentials: unknown[] }>
+    >("ListWebAuthnCredentials", { MaxResults: 1 });
+    if (!Credentials.length) {
+      return false;
+    }
+    const { UserMFASettingList, PreferredMfaSetting } = await this.call<
+      Partial<{ UserMFASettingList: string[]; PreferredMfaSetting: string }>
+    >("GetUser", {});
+    if (UserMFASettingList?.includes("SOFTWARE_TOKEN_MFA")) {
+      await this.call("SetUserMFAPreference", {
+        // Cognito requires another enabled method in the WebAuthn MFA request.
+        SoftwareTokenMfaSettings: {
+          Enabled: true,
+          PreferredMfa: PreferredMfaSetting === "SOFTWARE_TOKEN_MFA",
+        },
+        WebAuthnMfaSettings: { Enabled: true },
+      });
+    }
+    return true;
   };
 
   private async call<T>(operation: string, body: Record<string, unknown>) {

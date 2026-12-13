@@ -29,7 +29,7 @@ resource "aws_cognito_user_pool_client" "account" {
   user_pool_id = module.ctx.cognito.user_pool_id
 
   generate_secret                      = false
-  explicit_auth_flows                  = ["ALLOW_REFRESH_TOKEN_AUTH"]
+  explicit_auth_flows                  = ["ALLOW_REFRESH_TOKEN_AUTH", "ALLOW_USER_AUTH"]
   allowed_oauth_flows                  = ["code"]
   allowed_oauth_flows_user_pool_client = true
   # aws.cognito.signin.user.admin lets the app set up the account's TOTP.

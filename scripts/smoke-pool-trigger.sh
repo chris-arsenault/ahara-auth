@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Pre-flip checks for the pool trigger (docs/recovery.md).
+# Smoke checks for the deployed pool trigger.
 #
 # Invokes the deployed trigger with Cognito-shaped events and requires:
 #   - the owner's events return the payload unchanged for every trigger source;

@@ -7,6 +7,7 @@ import type { MfaApi } from "./cognitoMfa";
 import { useAsyncData } from "./hooks";
 import { KeysView } from "./keys";
 import { MfaSetupView } from "./mfaSetup";
+import { PasskeySetup, type PasskeySetupResult } from "./passkeySetup";
 import type { Me } from "./types";
 import { ErrorNotice, LoadingNotice, Panel } from "./ui";
 
@@ -23,10 +24,14 @@ export function AccountApp({
   api,
   mfa,
   onSignOut,
+  onAddPasskey,
+  passkeyResult,
 }: {
   api: AccountApi;
   mfa: MfaApi;
   onSignOut: () => void;
+  onAddPasskey: () => Promise<void>;
+  passkeyResult: PasskeySetupResult;
 }) {
   const { state, reload } = useAsyncData(api.getMe);
   const [mfaForced, setMfaForced] = useState(false);
@@ -75,6 +80,8 @@ export function AccountApp({
             api={api}
             mfa={mfa}
             onEnrolled={onEnrolled}
+            onAddPasskey={onAddPasskey}
+            passkeyResult={passkeyResult}
           />
         ) : null}
       </main>
@@ -88,14 +95,19 @@ function AccountContent({
   api,
   mfa,
   onEnrolled,
+  onAddPasskey,
+  passkeyResult,
 }: {
   me: Me;
   gated: boolean;
   api: AccountApi;
   mfa: MfaApi;
   onEnrolled: () => void;
+  onAddPasskey: () => Promise<void>;
+  passkeyResult: PasskeySetupResult;
 }) {
-  const [tab, setTab] = useState<Tab>("apps");
+  const initialTab = passkeyResult === "idle" ? "apps" : "security";
+  const [tab, setTab] = useState<Tab>(initialTab);
 
   if (gated) {
     return (
@@ -124,18 +136,13 @@ function AccountContent({
     view = <KeysView api={api} />;
   } else if (tab === "security") {
     view = (
-      <Panel
-        title="Security"
-        description="Multi-factor authentication"
-        actions={null}
-      >
-        <MfaSetupView
-          mfa={mfa}
-          username={me.username}
-          enrolled={me.mfaEnrolled}
-          onEnrolled={onEnrolled}
-        />
-      </Panel>
+      <AccountSecurity
+        me={me}
+        mfa={mfa}
+        onEnrolled={onEnrolled}
+        onAddPasskey={onAddPasskey}
+        passkeyResult={passkeyResult}
+      />
     );
   } else {
     view = <AppAuthorizationsView apiClient={api} />;
@@ -158,5 +165,37 @@ function AccountContent({
       </nav>
       {view}
     </>
+  );
+}
+
+function AccountSecurity({
+  me,
+  mfa,
+  onEnrolled,
+  onAddPasskey,
+  passkeyResult,
+}: {
+  me: Me;
+  mfa: MfaApi;
+  onEnrolled: () => void;
+  onAddPasskey: () => Promise<void>;
+  passkeyResult: PasskeySetupResult;
+}) {
+  return (
+    <div className="stack">
+      <PasskeySetup
+        onAddPasskey={onAddPasskey}
+        finishSetup={mfa.finishPasskeySetup}
+        initialResult={passkeyResult}
+      />
+      <Panel title="Authenticator app" description={null} actions={null}>
+        <MfaSetupView
+          mfa={mfa}
+          username={me.username}
+          enrolled={me.mfaEnrolled}
+          onEnrolled={onEnrolled}
+        />
+      </Panel>
+    </div>
   );
 }

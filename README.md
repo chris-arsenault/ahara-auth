@@ -5,8 +5,6 @@ Cognito pool.
 
 ## Contents
 
-- [docs/recovery.md](docs/recovery.md): reverting a pool change and the checks
-  that must pass before one.
 - [docs/adr/](docs/adr/README.md): architecture decisions.
 - `backend/access/`: app access decisions (policies, grants, per-account MFA),
   shared by the trigger and the token endpoint.
@@ -29,7 +27,7 @@ Cognito pool.
   `aud`.
 - `infrastructure/terraform/probe.tf`: `probe.account.ahara.io`, a test product
   wired only through the shared `alb-api` key rules and `edge` module.
-- `scripts/smoke-pool-trigger.sh`: the pre-flip checks, run by the CI `smoke` job.
+- `scripts/smoke-pool-trigger.sh`: deployed trigger checks run by the CI `smoke` job.
 - `infrastructure/terraform/`: this repository's AWS resources, state
   `projects/ahara-auth.tfstate`.
 

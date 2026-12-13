@@ -1,4 +1,5 @@
 /** Token set handling: parsing the token endpoint response, storage, refresh timing. */
+import type { HostedFlow } from "./pkce";
 
 export const REFRESH_MARGIN_MS = 60_000;
 
@@ -45,6 +46,7 @@ export function tokenSetFromResponse(
 const TOKENS_KEY = "ahara-account.tokens";
 const VERIFIER_KEY = "ahara-account.pkce-verifier";
 const STATE_KEY = "ahara-account.pkce-state";
+const FLOW_KEY = "ahara-account.pkce-flow";
 
 export function loadTokens(storage: Storage): TokenSet | null {
   const raw = storage.getItem(TOKENS_KEY);
@@ -70,20 +72,28 @@ export function clearTokens(storage: Storage) {
 
 export type PendingSignIn = { verifier: string; state: string };
 
-export function savePendingSignIn(storage: Storage, pending: PendingSignIn) {
+export function savePendingSignIn(
+  storage: Storage,
+  pending: PendingSignIn,
+  flow: HostedFlow = "sign-in",
+) {
   storage.setItem(VERIFIER_KEY, pending.verifier);
   storage.setItem(STATE_KEY, pending.state);
+  storage.setItem(FLOW_KEY, flow);
 }
 
 export function takePendingSignIn(storage: Storage): {
   verifier: string | null;
   state: string | null;
+  flow: HostedFlow;
 } {
+  const flow = storage.getItem(FLOW_KEY);
   const pending = {
     verifier: storage.getItem(VERIFIER_KEY),
     state: storage.getItem(STATE_KEY),
   };
   storage.removeItem(VERIFIER_KEY);
   storage.removeItem(STATE_KEY);
-  return pending;
+  storage.removeItem(FLOW_KEY);
+  return { ...pending, flow: flow === "add-passkey" ? flow : "sign-in" };
 }

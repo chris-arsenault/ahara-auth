@@ -147,6 +147,31 @@ describe("Session sign-in redirect", () => {
 });
 
 describe("Session.completeSignIn", () => {
+  it("round-trips a hosted passkey enrollment through the existing PKCE callback", async () => {
+    const { storage, navigate, session } = setup();
+    await session.addPasskey();
+    const url = new URL(navigate.mock.calls[0][0]);
+
+    expect(url.origin + url.pathname).toBe(
+      "https://auth.services.ahara.io/passkeys/add",
+    );
+    expect(url.searchParams.get("code_challenge_method")).toBe("S256");
+    expect(url.searchParams.get("redirect_uri")).toBe(
+      "https://account.ahara.io/callback",
+    );
+    postFormMock.mockResolvedValue({
+      access_token: "a",
+      id_token: "i",
+      expires_in: 3600,
+    });
+    await expect(
+      session.completeSignIn(
+        `?code=abc&state=${url.searchParams.get("state")}`,
+      ),
+    ).resolves.toBe("add-passkey");
+    expect(storage.getItem("ahara-account.pkce-flow")).toBeNull();
+  });
+
   it("rejects a callback whose state does not match", async () => {
     const { storage, session } = setup();
     savePendingSignIn(storage, { verifier: "v", state: "expected" });
@@ -166,7 +191,9 @@ describe("Session.completeSignIn", () => {
       expires_in: 3600,
     });
 
-    await session.completeSignIn("?code=abc&state=s1");
+    await expect(session.completeSignIn("?code=abc&state=s1")).resolves.toBe(
+      "sign-in",
+    );
     await session.completeSignIn("?code=abc&state=s1");
 
     expect(postFormMock).toHaveBeenCalledTimes(1);

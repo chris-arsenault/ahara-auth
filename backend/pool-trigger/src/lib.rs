@@ -1,6 +1,5 @@
 //! Cognito pre-authentication and pre-token-generation trigger for the shared
-//! pool. Refusing the event refuses the sign-in or token. See
-//! docs/recovery.md before changing behavior.
+//! pool. Refusing the event refuses the sign-in or token.
 
 mod store;
 

@@ -1,13 +1,14 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AccountApp } from "./account";
 import type { AccountApi } from "./accountApi";
 import { errorMessage } from "./apiCore";
 import type { MfaApi } from "./cognitoMfa";
+import type { PasskeySetupResult } from "./passkeySetup";
 import type { Session } from "./session";
 
 export type AppSession = Pick<
   Session,
-  "hasTokens" | "signIn" | "completeSignIn" | "signOut"
+  "hasTokens" | "signIn" | "addPasskey" | "completeSignIn" | "signOut"
 >;
 
 export function App({
@@ -24,17 +25,22 @@ export function App({
   initialSearch: string;
 }) {
   const [path, setPath] = useState(initialPath);
-  const onSignedIn = useCallback(() => {
+  const [passkeyResult, setPasskeyResult] =
+    useState<PasskeySetupResult>("idle");
+  const onSignedIn = useCallback((result: PasskeySetupResult) => {
+    setPasskeyResult(result);
     window.history.replaceState(null, "", "/");
     setPath("/");
   }, []);
   const onSignOut = useCallback(() => session.signOut(), [session]);
+  const onAddPasskey = useCallback(() => session.addPasskey(), [session]);
 
   if (path === "/callback") {
     return (
       <CallbackScreen
         session={session}
         search={initialSearch}
+        finishPasskeySetup={mfa.finishPasskeySetup}
         onSignedIn={onSignedIn}
       />
     );
@@ -42,7 +48,15 @@ export function App({
   if (!session.hasTokens()) {
     return <SignInRedirect session={session} />;
   }
-  return <AccountApp api={api} mfa={mfa} onSignOut={onSignOut} />;
+  return (
+    <AccountApp
+      api={api}
+      mfa={mfa}
+      onSignOut={onSignOut}
+      onAddPasskey={onAddPasskey}
+      passkeyResult={passkeyResult}
+    />
+  );
 }
 
 function SignInRedirect({ session }: { session: AppSession }) {
@@ -69,21 +83,43 @@ function SignInRedirect({ session }: { session: AppSession }) {
 function CallbackScreen({
   session,
   search,
+  finishPasskeySetup,
   onSignedIn,
 }: {
   session: AppSession;
   search: string;
-  onSignedIn: () => void;
+  finishPasskeySetup: MfaApi["finishPasskeySetup"];
+  onSignedIn: (result: PasskeySetupResult) => void;
 }) {
   const [failure, setFailure] = useState<string | null>(null);
+  const completion = useRef<Promise<PasskeySetupResult> | null>(null);
 
   useEffect(() => {
-    session
-      .completeSignIn(search)
-      .then(onSignedIn, (caught: unknown) =>
-        setFailure(errorMessage(caught, "Sign-in failed")),
-      );
-  }, [session, search, onSignedIn]);
+    completion.current ??= session.completeSignIn(search).then(async (flow) => {
+      if (flow === "add-passkey") {
+        try {
+          return (await finishPasskeySetup()) ? "ready" : "missing";
+        } catch (error) {
+          return {
+            error: errorMessage(error, "Unable to finish passkey setup"),
+          };
+        }
+      }
+      return "idle";
+    });
+    let active = true;
+    completion.current.then(
+      (result) => {
+        if (active) onSignedIn(result);
+      },
+      (error: unknown) => {
+        if (active) setFailure(errorMessage(error, "Sign-in failed"));
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [session, search, finishPasskeySetup, onSignedIn]);
 
   function retry() {
     session

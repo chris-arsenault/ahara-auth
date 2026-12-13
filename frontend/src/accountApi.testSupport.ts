@@ -80,6 +80,7 @@ export function fakeMfaApi(overrides: Partial<MfaApi> = {}): MfaApi {
     associateSoftwareToken: vi.fn(async () => "JBSWY3DPEHPK3PXP"),
     verifySoftwareToken: vi.fn(async () => undefined),
     preferSoftwareToken: vi.fn(async () => undefined),
+    finishPasskeySetup: vi.fn(async () => true),
     ...overrides,
   };
 }

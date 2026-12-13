@@ -2,8 +2,7 @@
 # Pool trigger
 # Cognito pre-authentication and pre-token-generation trigger for the shared
 # pool. Gates every token issue on per-user app access. The pool's
-# lambda_config in ahara-infra points here; see docs/recovery.md before
-# changing behavior.
+# lambda_config in ahara-infra points here.
 # =============================================================================
 
 module "ctx" {
@@ -83,7 +82,7 @@ module "pool_trigger" {
     CLIENT_MAP_PARAM = local.client_map_param
     REGISTRY_PARAM   = aws_ssm_parameter.app_registry.name
     # legacy: the ported ahara-infra rule. policies: app policies and
-    # per-account MFA. Switching is a pool change: docs/recovery.md.
+    # per-account MFA.
     ACCESS_MODE = "policies"
   }
 

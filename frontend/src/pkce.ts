@@ -44,6 +44,8 @@ export type AuthorizeUrlRequest = {
   state: string;
 };
 
+export type HostedFlow = "sign-in" | "add-passkey";
+
 export const SCOPES = [
   "openid",
   "email",
@@ -51,13 +53,16 @@ export const SCOPES = [
   "aws.cognito.signin.user.admin",
 ];
 
-export function authorizeUrl({
-  cognitoDomain,
-  clientId,
-  redirectUri,
-  codeChallenge,
-  state,
-}: AuthorizeUrlRequest): string {
+export function authorizeUrl(
+  {
+    cognitoDomain,
+    clientId,
+    redirectUri,
+    codeChallenge,
+    state,
+  }: AuthorizeUrlRequest,
+  flow: HostedFlow = "sign-in",
+): string {
   const query = new URLSearchParams({
     response_type: "code",
     client_id: clientId,
@@ -67,7 +72,8 @@ export function authorizeUrl({
     code_challenge_method: "S256",
     state,
   });
-  return `${cognitoDomain}/oauth2/authorize?${query.toString()}`;
+  const path = flow === "add-passkey" ? "/passkeys/add" : "/oauth2/authorize";
+  return `${cognitoDomain}${path}?${query.toString()}`;
 }
 
 export function logoutUrl(

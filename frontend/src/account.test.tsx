@@ -1,8 +1,11 @@
 import "@testing-library/jest-dom/vitest";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { StrictMode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AccountApp } from "./account";
+import { App } from "./App";
+import type { AppSession } from "./App";
 import {
   fakeAccountApi,
   fakeMfaApi,
@@ -10,6 +13,43 @@ import {
 } from "./accountApi.testSupport";
 
 afterEach(() => cleanup());
+
+function passkeyCallbackSession(): AppSession {
+  return {
+    hasTokens: () => true,
+    signIn: vi.fn(async () => undefined),
+    signOut: vi.fn(),
+    addPasskey: vi.fn(async () => undefined),
+    completeSignIn: vi.fn(async () => "add-passkey" as const),
+  };
+}
+
+it("returns from hosted passkey enrollment to Security and finishes setup once", async () => {
+  const session = passkeyCallbackSession();
+  const mfa = fakeMfaApi();
+  render(
+    <StrictMode>
+      <App
+        session={session}
+        api={fakeAccountApi()}
+        mfa={mfa}
+        initialPath="/callback"
+        initialSearch="?code=code&state=state"
+      />
+    </StrictMode>,
+  );
+
+  expect(
+    await screen.findByText("Passkey sign-in is ready."),
+  ).toBeInTheDocument();
+  expect(mfa.finishPasskeySetup).toHaveBeenCalledTimes(1);
+  expect(screen.getByRole("button", { name: "Security" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Add passkey" }));
+  expect(session.addPasskey).toHaveBeenCalledTimes(1);
+});
 
 describe("AccountApp MFA gating", () => {
   it("shows only MFA setup when MFA is required but not enrolled", async () => {
@@ -20,7 +60,15 @@ describe("AccountApp MFA gating", () => {
         mfaEnrolled: false,
       })),
     });
-    render(<AccountApp api={api} mfa={fakeMfaApi()} onSignOut={vi.fn()} />);
+    render(
+      <AccountApp
+        api={api}
+        mfa={fakeMfaApi()}
+        onSignOut={vi.fn()}
+        onAddPasskey={vi.fn()}
+        passkeyResult="idle"
+      />,
+    );
 
     expect(
       await screen.findByText(/has access to internal Ahara apps/),
@@ -47,7 +95,15 @@ describe("AccountApp MFA gating", () => {
         enrolled = true;
       }),
     });
-    render(<AccountApp api={api} mfa={mfa} onSignOut={vi.fn()} />);
+    render(
+      <AccountApp
+        api={api}
+        mfa={mfa}
+        onSignOut={vi.fn()}
+        onAddPasskey={vi.fn()}
+        passkeyResult="idle"
+      />,
+    );
 
     await user.click(
       await screen.findByRole("button", { name: "Set up authenticator app" }),
@@ -75,7 +131,15 @@ describe("AccountApp MFA gating", () => {
 describe("AccountApp sections", () => {
   it("switches to MFA setup when the API answers mfa_required", async () => {
     const api = fakeAccountApi();
-    render(<AccountApp api={api} mfa={fakeMfaApi()} onSignOut={vi.fn()} />);
+    render(
+      <AccountApp
+        api={api}
+        mfa={fakeMfaApi()}
+        onSignOut={vi.fn()}
+        onAddPasskey={vi.fn()}
+        passkeyResult="idle"
+      />,
+    );
 
     expect(
       await screen.findByRole("navigation", { name: "Account sections" }),
@@ -93,7 +157,15 @@ describe("AccountApp sections", () => {
   it("shows the Accounts section to operators only", async () => {
     const user = userEvent.setup();
     const api = fakeAccountApi();
-    render(<AccountApp api={api} mfa={fakeMfaApi()} onSignOut={vi.fn()} />);
+    render(
+      <AccountApp
+        api={api}
+        mfa={fakeMfaApi()}
+        onSignOut={vi.fn()}
+        onAddPasskey={vi.fn()}
+        passkeyResult="idle"
+      />,
+    );
     await screen.findByRole("navigation", { name: "Account sections" });
     expect(
       screen.queryByRole("button", { name: "Accounts" }),
@@ -109,7 +181,13 @@ describe("AccountApp sections", () => {
       })),
     });
     render(
-      <AccountApp api={operatorApi} mfa={fakeMfaApi()} onSignOut={vi.fn()} />,
+      <AccountApp
+        api={operatorApi}
+        mfa={fakeMfaApi()}
+        onSignOut={vi.fn()}
+        onAddPasskey={vi.fn()}
+        passkeyResult="idle"
+      />,
     );
     await user.click(await screen.findByRole("button", { name: "Accounts" }));
     expect(operatorApi.listUsers).toHaveBeenCalled();

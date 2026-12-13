@@ -11,6 +11,7 @@ import {
   pkceChallenge,
   randomUrlSafe,
   stateMatches,
+  type HostedFlow,
 } from "./pkce";
 import {
   clearTokens,
@@ -36,7 +37,7 @@ export class Session {
   private readonly deps: SessionDeps;
   private refreshing: Promise<TokenSet | null> | null = null;
   private redirecting = false;
-  private completing: Promise<void> | null = null;
+  private completing: Promise<HostedFlow> | null = null;
 
   constructor(deps: SessionDeps) {
     this.deps = deps;
@@ -51,23 +52,40 @@ export class Session {
   }
 
   /** Starts managed login once; the browser leaves the app. */
-  async signIn(): Promise<void> {
+  signIn(): Promise<void> {
+    return this.startHostedFlow("sign-in");
+  }
+
+  addPasskey(): Promise<void> {
+    return this.startHostedFlow("add-passkey");
+  }
+
+  private async startHostedFlow(flow: HostedFlow): Promise<void> {
     if (this.redirecting) {
       return;
     }
     this.redirecting = true;
-    const verifier = randomUrlSafe(32);
-    const state = randomUrlSafe(16);
-    savePendingSignIn(this.deps.storage, { verifier, state });
-    this.deps.navigate(
-      authorizeUrl({
-        cognitoDomain: this.deps.config.cognitoDomain,
-        clientId: this.deps.config.cognitoClientId,
-        redirectUri: this.redirectUri,
-        codeChallenge: await pkceChallenge(verifier),
-        state,
-      }),
-    );
+    try {
+      const verifier = randomUrlSafe(32);
+      const state = randomUrlSafe(16);
+      const codeChallenge = await pkceChallenge(verifier);
+      savePendingSignIn(this.deps.storage, { verifier, state }, flow);
+      this.deps.navigate(
+        authorizeUrl(
+          {
+            cognitoDomain: this.deps.config.cognitoDomain,
+            clientId: this.deps.config.cognitoClientId,
+            redirectUri: this.redirectUri,
+            codeChallenge,
+            state,
+          },
+          flow,
+        ),
+      );
+    } catch (error) {
+      this.redirecting = false;
+      throw error;
+    }
   }
 
   /**
@@ -75,12 +93,12 @@ export class Session {
    * Repeated calls share one exchange, since the code and the stored PKCE
    * values can be used only once.
    */
-  completeSignIn(search: string): Promise<void> {
+  completeSignIn(search: string): Promise<HostedFlow> {
     this.completing ??= this.exchangeCode(search);
     return this.completing;
   }
 
-  private async exchangeCode(search: string): Promise<void> {
+  private async exchangeCode(search: string): Promise<HostedFlow> {
     const params = new URLSearchParams(search);
     const pending = takePendingSignIn(this.deps.storage);
     const failure = params.get("error");
@@ -109,6 +127,7 @@ export class Session {
       this.deps.storage,
       tokenSetFromResponse(response, this.deps.now()),
     );
+    return pending.flow;
   }
 
   /**

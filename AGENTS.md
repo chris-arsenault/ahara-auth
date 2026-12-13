@@ -5,10 +5,8 @@ policies and grants, per-account MFA enforcement, API keys, the key token
 endpoint, the edge key swapper, and the account app. The shared Cognito pool,
 its domain and the ALB stay in `ahara-infra`.
 
-- Sulion sign-in must keep working through every change. A change that touches
-  the production pool or its trigger follows [docs/recovery.md](docs/recovery.md):
-  pre-flip checks first, one revertible commit, applied while the owner can
-  confirm sign-in.
+- Sulion sign-in must keep working through every change. Deploy pool and
+  trigger changes through CI.
 - The ALB `jwt-validation` rules are the only token checkers. Products never
   verify tokens, and the edge swapper only converts keys to short-lived JWTs.
 - Keep the `chris` break-glass short-circuit in the trigger until the plan
