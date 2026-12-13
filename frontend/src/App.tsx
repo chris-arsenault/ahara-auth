@@ -92,11 +92,15 @@ function CallbackScreen({
   onSignedIn: (result: PasskeySetupResult) => void;
 }) {
   const [failure, setFailure] = useState<string | null>(null);
-  const completion = useRef<Promise<PasskeySetupResult> | null>(null);
+  // null: the browser is leaving for passkey registration.
+  const completion = useRef<Promise<PasskeySetupResult | null> | null>(null);
 
   useEffect(() => {
     completion.current ??= session.completeSignIn(search).then(async (flow) => {
       if (flow === "add-passkey") {
+        return null;
+      }
+      if (flow === "passkey-return") {
         try {
           return (await finishPasskeySetup()) ? "ready" : "missing";
         } catch (error) {
@@ -110,7 +114,7 @@ function CallbackScreen({
     let active = true;
     completion.current.then(
       (result) => {
-        if (active) onSignedIn(result);
+        if (active && result !== null) onSignedIn(result);
       },
       (error: unknown) => {
         if (active) setFailure(errorMessage(error, "Sign-in failed"));

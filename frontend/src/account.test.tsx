@@ -14,18 +14,38 @@ import {
 
 afterEach(() => cleanup());
 
-function passkeyCallbackSession(): AppSession {
+function passkeyCallbackSession(
+  flow: "add-passkey" | "passkey-return",
+): AppSession {
   return {
     hasTokens: () => true,
     signIn: vi.fn(async () => undefined),
     signOut: vi.fn(),
     addPasskey: vi.fn(async () => undefined),
-    completeSignIn: vi.fn(async () => "add-passkey" as const),
+    completeSignIn: vi.fn(async () => flow),
   };
 }
 
+it("stays on the callback while the browser leaves for passkey registration", async () => {
+  const session = passkeyCallbackSession("add-passkey");
+  const mfa = fakeMfaApi();
+  render(
+    <App
+      session={session}
+      api={fakeAccountApi()}
+      mfa={mfa}
+      initialPath="/callback"
+      initialSearch="?code=code&state=state"
+    />,
+  );
+
+  await act(async () => {});
+  expect(screen.getByText("Signing you in…")).toBeInTheDocument();
+  expect(mfa.finishPasskeySetup).not.toHaveBeenCalled();
+});
+
 it("returns from hosted passkey enrollment to Security and finishes setup once", async () => {
-  const session = passkeyCallbackSession();
+  const session = passkeyCallbackSession("passkey-return");
   const mfa = fakeMfaApi();
   render(
     <StrictMode>
@@ -34,7 +54,7 @@ it("returns from hosted passkey enrollment to Security and finishes setup once",
         api={fakeAccountApi()}
         mfa={mfa}
         initialPath="/callback"
-        initialSearch="?code=code&state=state"
+        initialSearch=""
       />
     </StrictMode>,
   );

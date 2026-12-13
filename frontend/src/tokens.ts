@@ -82,6 +82,13 @@ export function savePendingSignIn(
   storage.setItem(FLOW_KEY, flow);
 }
 
+/** Records the return from /passkeys/add, which has no PKCE values. */
+export function savePasskeyReturn(storage: Storage) {
+  storage.removeItem(VERIFIER_KEY);
+  storage.removeItem(STATE_KEY);
+  storage.setItem(FLOW_KEY, "passkey-return");
+}
+
 export function takePendingSignIn(storage: Storage): {
   verifier: string | null;
   state: string | null;
@@ -95,5 +102,8 @@ export function takePendingSignIn(storage: Storage): {
   storage.removeItem(VERIFIER_KEY);
   storage.removeItem(STATE_KEY);
   storage.removeItem(FLOW_KEY);
-  return { ...pending, flow: flow === "add-passkey" ? flow : "sign-in" };
+  return {
+    ...pending,
+    flow: flow === "add-passkey" || flow === "passkey-return" ? flow : "sign-in",
+  };
 }

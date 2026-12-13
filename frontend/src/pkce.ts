@@ -44,7 +44,12 @@ export type AuthorizeUrlRequest = {
   state: string;
 };
 
-export type HostedFlow = "sign-in" | "add-passkey";
+/**
+ * What the pending hosted redirect is for. "add-passkey" signs in first so
+ * Cognito has a fresh managed-login session; "passkey-return" is the return
+ * from /passkeys/add, which carries no authorization code.
+ */
+export type HostedFlow = "sign-in" | "add-passkey" | "passkey-return";
 
 export const SCOPES = [
   "openid",
@@ -53,16 +58,13 @@ export const SCOPES = [
   "aws.cognito.signin.user.admin",
 ];
 
-export function authorizeUrl(
-  {
-    cognitoDomain,
-    clientId,
-    redirectUri,
-    codeChallenge,
-    state,
-  }: AuthorizeUrlRequest,
-  flow: HostedFlow = "sign-in",
-): string {
+export function authorizeUrl({
+  cognitoDomain,
+  clientId,
+  redirectUri,
+  codeChallenge,
+  state,
+}: AuthorizeUrlRequest): string {
   const query = new URLSearchParams({
     response_type: "code",
     client_id: clientId,
@@ -72,8 +74,20 @@ export function authorizeUrl(
     code_challenge_method: "S256",
     state,
   });
-  const path = flow === "add-passkey" ? "/passkeys/add" : "/oauth2/authorize";
-  return `${cognitoDomain}${path}?${query.toString()}`;
+  return `${cognitoDomain}/oauth2/authorize?${query.toString()}`;
+}
+
+/** Managed-login passkey registration; needs a signed-in Cognito session. */
+export function passkeyAddUrl(
+  cognitoDomain: string,
+  clientId: string,
+  redirectUri: string,
+): string {
+  const query = new URLSearchParams({
+    client_id: clientId,
+    redirect_uri: redirectUri,
+  });
+  return `${cognitoDomain}/passkeys/add?${query.toString()}`;
 }
 
 export function logoutUrl(

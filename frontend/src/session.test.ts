@@ -5,6 +5,7 @@ import { Session } from "./session";
 import {
   loadTokens,
   needsRefresh,
+  savePasskeyReturn,
   savePendingSignIn,
   saveTokens,
   type TokenSet,
@@ -49,8 +50,7 @@ function tokens(expiresInMs: number): TokenSet {
   };
 }
 
-function setup() {
-  const storage = new MemoryStorage();
+function setup(storage: Storage = new MemoryStorage()) {
   const navigate = vi.fn<(url: string) => void>();
   const session = new Session({
     config: {
@@ -147,18 +147,14 @@ describe("Session sign-in redirect", () => {
 });
 
 describe("Session.completeSignIn", () => {
-  it("round-trips a hosted passkey enrollment through the existing PKCE callback", async () => {
+  it("signs in, then registers a passkey with only the documented parameters", async () => {
     const { storage, navigate, session } = setup();
     await session.addPasskey();
-    const url = new URL(navigate.mock.calls[0][0]);
+    const signIn = new URL(navigate.mock.calls[0][0]);
+    expect(signIn.origin + signIn.pathname).toBe(
+      "https://auth.services.ahara.io/oauth2/authorize",
+    );
 
-    expect(url.origin + url.pathname).toBe(
-      "https://auth.services.ahara.io/passkeys/add",
-    );
-    expect(url.searchParams.get("code_challenge_method")).toBe("S256");
-    expect(url.searchParams.get("redirect_uri")).toBe(
-      "https://account.ahara.io/callback",
-    );
     postFormMock.mockResolvedValue({
       access_token: "a",
       id_token: "i",
@@ -166,9 +162,26 @@ describe("Session.completeSignIn", () => {
     });
     await expect(
       session.completeSignIn(
-        `?code=abc&state=${url.searchParams.get("state")}`,
+        `?code=abc&state=${signIn.searchParams.get("state")}`,
       ),
     ).resolves.toBe("add-passkey");
+    expect(loadTokens(storage)?.accessToken).toBe("a");
+    expect(navigate).toHaveBeenCalledTimes(2);
+    expect(navigate.mock.calls[1][0]).toBe(
+      "https://auth.services.ahara.io/passkeys/add?client_id=client123&redirect_uri=https%3A%2F%2Faccount.ahara.io%2Fcallback",
+    );
+  });
+
+  it("treats the return from passkey registration as a check, not a code exchange", async () => {
+    const storage = new MemoryStorage();
+    savePasskeyReturn(storage);
+    // The redirect back is a fresh page load with a new Session.
+    const { session } = setup(storage);
+
+    await expect(session.completeSignIn("?result=success")).resolves.toBe(
+      "passkey-return",
+    );
+    expect(postFormMock).not.toHaveBeenCalled();
     expect(storage.getItem("ahara-account.pkce-flow")).toBeNull();
   });
 

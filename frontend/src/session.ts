@@ -8,6 +8,7 @@ import type { AppConfig } from "./config";
 import {
   authorizeUrl,
   logoutUrl,
+  passkeyAddUrl,
   pkceChallenge,
   randomUrlSafe,
   stateMatches,
@@ -17,6 +18,7 @@ import {
   clearTokens,
   loadTokens,
   needsRefresh,
+  savePasskeyReturn,
   savePendingSignIn,
   saveTokens,
   takePendingSignIn,
@@ -56,6 +58,10 @@ export class Session {
     return this.startHostedFlow("sign-in");
   }
 
+  /**
+   * Signs in through managed login first, so /passkeys/add has a live Cognito
+   * session; completeSignIn then continues to passkey registration.
+   */
   addPasskey(): Promise<void> {
     return this.startHostedFlow("add-passkey");
   }
@@ -71,16 +77,13 @@ export class Session {
       const codeChallenge = await pkceChallenge(verifier);
       savePendingSignIn(this.deps.storage, { verifier, state }, flow);
       this.deps.navigate(
-        authorizeUrl(
-          {
-            cognitoDomain: this.deps.config.cognitoDomain,
-            clientId: this.deps.config.cognitoClientId,
-            redirectUri: this.redirectUri,
-            codeChallenge,
-            state,
-          },
-          flow,
-        ),
+        authorizeUrl({
+          cognitoDomain: this.deps.config.cognitoDomain,
+          clientId: this.deps.config.cognitoClientId,
+          redirectUri: this.redirectUri,
+          codeChallenge,
+          state,
+        }),
       );
     } catch (error) {
       this.redirecting = false;
@@ -91,7 +94,9 @@ export class Session {
   /**
    * Handles the /callback query string: checks state, redeems the code.
    * Repeated calls share one exchange, since the code and the stored PKCE
-   * values can be used only once.
+   * values can be used only once. After the sign-in that starts passkey
+   * registration it leaves for /passkeys/add; the return from there carries
+   * no code, and the caller checks the account for the new passkey.
    */
   completeSignIn(search: string): Promise<HostedFlow> {
     this.completing ??= this.exchangeCode(search);
@@ -104,6 +109,9 @@ export class Session {
     const failure = params.get("error");
     if (failure) {
       throw new Error(params.get("error_description") ?? failure);
+    }
+    if (pending.flow === "passkey-return") {
+      return pending.flow;
     }
     const code = params.get("code");
     if (!stateMatches(pending.state, params.get("state"))) {
@@ -127,6 +135,16 @@ export class Session {
       this.deps.storage,
       tokenSetFromResponse(response, this.deps.now()),
     );
+    if (pending.flow === "add-passkey") {
+      savePasskeyReturn(this.deps.storage);
+      this.deps.navigate(
+        passkeyAddUrl(
+          this.deps.config.cognitoDomain,
+          this.deps.config.cognitoClientId,
+          this.redirectUri,
+        ),
+      );
+    }
     return pending.flow;
   }
 
