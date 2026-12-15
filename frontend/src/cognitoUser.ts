@@ -1,8 +1,18 @@
 /**
- * MFA enrollment against the Cognito user API, authorized by the signed-in
+ * Email and MFA enrollment against the Cognito user API, authorized by the signed-in
  * user's access token (scope aws.cognito.signin.user.admin). No SDK.
  */
 import { ApiClientError, postJson, type FetchLike } from "./apiCore";
+
+export type EmailStatus = { address: string; verified: boolean };
+export type EmailApi = {
+  getEmail: () => Promise<EmailStatus>;
+  addEmail: (address: string) => Promise<void>;
+  resendEmailCode: () => Promise<void>;
+  verifyEmail: (code: string) => Promise<void>;
+};
+
+export type CognitoUserApi = MfaApi & EmailApi;
 
 export type MfaApi = {
   /** Starts enrollment and returns the TOTP secret. */
@@ -15,18 +25,50 @@ export type MfaApi = {
   finishPasskeySetup: () => Promise<boolean>;
 };
 
-export type CognitoMfaDeps = {
+export type CognitoUserDeps = {
   region: string;
   getAccessToken: () => Promise<string | null>;
   fetchImpl: FetchLike;
 };
 
-export class CognitoMfaClient implements MfaApi {
-  private readonly deps: CognitoMfaDeps;
+export class CognitoUserClient implements CognitoUserApi {
+  private readonly deps: CognitoUserDeps;
 
-  constructor(deps: CognitoMfaDeps) {
+  constructor(deps: CognitoUserDeps) {
     this.deps = deps;
   }
+
+  getEmail = async (): Promise<EmailStatus> => {
+    const { UserAttributes } = await this.call<{
+      UserAttributes: { Name: string; Value: string }[];
+    }>("GetUser", {});
+    const address =
+      UserAttributes.find((attr) => attr.Name === "email")?.Value ?? "";
+    const verified = UserAttributes.some(
+      (attr) => attr.Name === "email_verified" && attr.Value === "true",
+    );
+    return { address, verified: Boolean(address) && verified };
+  };
+
+  addEmail = async (address: string) => {
+    // AutoVerifiedAttributes sends the initial code on update.
+    await this.call("UpdateUserAttributes", {
+      UserAttributes: [{ Name: "email", Value: address }],
+    });
+  };
+
+  resendEmailCode = async () => {
+    await this.call("GetUserAttributeVerificationCode", {
+      AttributeName: "email",
+    });
+  };
+
+  verifyEmail = async (code: string) => {
+    await this.call("VerifyUserAttribute", {
+      AttributeName: "email",
+      Code: code,
+    });
+  };
 
   associateSoftwareToken = async () => {
     const result = await this.call<{ SecretCode: string }>(

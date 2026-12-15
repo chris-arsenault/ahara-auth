@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AccountApp } from "./account";
 import type { AccountApi } from "./accountApi";
 import { errorMessage } from "./apiCore";
-import type { MfaApi } from "./cognitoMfa";
+import type { CognitoUserApi } from "./cognitoUser";
 import type { PasskeySetupResult } from "./passkeySetup";
 import type { Session } from "./session";
 
@@ -14,13 +14,13 @@ export type AppSession = Pick<
 export function App({
   session,
   api,
-  mfa,
+  cognito,
   initialPath,
   initialSearch,
 }: {
   session: AppSession;
   api: AccountApi;
-  mfa: MfaApi;
+  cognito: CognitoUserApi;
   initialPath: string;
   initialSearch: string;
 }) {
@@ -40,7 +40,7 @@ export function App({
       <CallbackScreen
         session={session}
         search={initialSearch}
-        finishPasskeySetup={mfa.finishPasskeySetup}
+        finishPasskeySetup={cognito.finishPasskeySetup}
         onSignedIn={onSignedIn}
       />
     );
@@ -51,7 +51,7 @@ export function App({
   return (
     <AccountApp
       api={api}
-      mfa={mfa}
+      cognito={cognito}
       onSignOut={onSignOut}
       onAddPasskey={onAddPasskey}
       passkeyResult={passkeyResult}
@@ -88,7 +88,7 @@ function CallbackScreen({
 }: {
   session: AppSession;
   search: string;
-  finishPasskeySetup: MfaApi["finishPasskeySetup"];
+  finishPasskeySetup: CognitoUserApi["finishPasskeySetup"];
   onSignedIn: (result: PasskeySetupResult) => void;
 }) {
   const [failure, setFailure] = useState<string | null>(null);

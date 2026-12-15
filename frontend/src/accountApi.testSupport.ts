@@ -1,6 +1,6 @@
 import { vi } from "vitest";
 import type { AccountApi, ApiEvent } from "./accountApi";
-import type { MfaApi } from "./cognitoMfa";
+import type { CognitoUserApi } from "./cognitoUser";
 import type { AppEntry, Me } from "./types";
 
 export const regularMe: Me = {
@@ -76,8 +76,17 @@ export function fakeAccountApi(
   };
 }
 
-export function fakeMfaApi(overrides: Partial<MfaApi> = {}): MfaApi {
+export function fakeCognitoUser(
+  overrides: Partial<CognitoUserApi> = {},
+): CognitoUserApi {
   return {
+    getEmail: vi.fn(async () => ({
+      address: "dana@example.org",
+      verified: true,
+    })),
+    addEmail: vi.fn(async () => undefined),
+    resendEmailCode: vi.fn(async () => undefined),
+    verifyEmail: vi.fn(async () => undefined),
     associateSoftwareToken: vi.fn(async () => "JBSWY3DPEHPK3PXP"),
     verifySoftwareToken: vi.fn(async () => undefined),
     preferSoftwareToken: vi.fn(async () => undefined),

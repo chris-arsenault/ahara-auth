@@ -14,11 +14,33 @@ authorization code flow and PKCE (`frontend/src/session.ts`). Tokens live in
 shortly before expiry. The redirect back lands on `/callback`, which redeems the
 code.
 
+## Signup and email
+
+Sign up on Cognito's managed login page with a username and password.
+For clients that admit a new user without grants, including Cognito-approved
+chat connectors, the pre-signup trigger confirms a username-only account
+without verifying a contact method. The existing
+sign-in and token checks still determine app access and MFA.
+
+After signing in, open [Ahara Account](https://account.ahara.io/). On Apps
+or Security, enter your email address, select **Send verification code**,
+then enter the code and select **Verify email**. You can return to finish
+verification, resend a code or correct a typo. Verification enables email
+sign-in and password recovery. Until then, use your username.
+
+The Account app uses the signed-in user's token to read the current address
+and verification status from Cognito. Updating the email starts verification.
+Only Cognito verifies the code. Existing verified addresses are read-only.
+
+Deploy `ahara-auth` through CI before attaching the pre-signup trigger in
+`ahara-infra`. The trigger smoke check invokes a synthetic event without
+creating a user. It does not exercise managed login or email delivery.
+
 ## Authenticator app
 
 Security → Authenticator app enrolls TOTP by calling the Cognito user API
 directly with the access token, which carries the
-`aws.cognito.signin.user.admin` scope (`frontend/src/cognitoMfa.ts`). The pool
+`aws.cognito.signin.user.admin` scope (`frontend/src/cognitoUser.ts`). The pool
 trigger refuses tokens to an account with internal app access until it has
 enrolled.
 

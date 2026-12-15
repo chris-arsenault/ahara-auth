@@ -2,7 +2,8 @@
 # Smoke checks for the deployed pool trigger.
 #
 # Invokes the deployed trigger with Cognito-shaped events and requires:
-#   - the owner's events return the payload unchanged for every trigger source;
+#   - the owner's V1 authentication and token events return unchanged;
+#   - a username-only signup through Account confirms no email or phone;
 #   - a user without a grant and an unknown client are refused;
 #   - each result matches the reference function, when one is given: the same
 #     payload when admitted, a refusal when refused (messages differ by mode);
@@ -82,6 +83,19 @@ check "unknown client" deny PreAuthentication_Authentication ahara-auth-smoke-no
 
 mode="$(aws lambda get-function-configuration --region "${region}" --function-name "${fn}" --query 'Environment.Variables.ACCESS_MODE' --output text)"
 if [ "${mode}" = "policies" ]; then
+  # Invoke the handler only. No Cognito account is created and no message sent.
+  account_client="$(jq -er 'to_entries | map(select(.value == "account")) | .[0].key' <<<"${client_map}")"
+  file="${work}/signup.json"
+  event PreSignUp_SignUp "ahara-auth-smoke-no-grant" "${account_client}" |
+    jq '.request.userAttributes = {}' >"${file}"
+  result="$(invoke "${fn}" "${file}")"
+  if [ "${result%% *}" = ok ] && jq -e '.response == {autoConfirmUser:true,autoVerifyEmail:false,autoVerifyPhone:false}' <<<"${result#ok }" >/dev/null; then
+    echo "ok   username-only account confirmed without verifying contact details"
+  else
+    echo "FAIL username-only signup: ${result}"
+    failed=1
+  fi
+
   file="${work}/event-v2.json"
   event TokenGeneration_Authentication chris "${client_id}" | jq '.version = "2"' >"${file}"
   result="$(invoke "${fn}" "${file}")"

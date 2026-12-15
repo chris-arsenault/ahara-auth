@@ -8,7 +8,7 @@ import { App } from "./App";
 import type { AppSession } from "./App";
 import {
   fakeAccountApi,
-  fakeMfaApi,
+  fakeCognitoUser,
   regularMe,
 } from "./accountApi.testSupport";
 
@@ -28,12 +28,12 @@ function passkeyCallbackSession(
 
 it("stays on the callback while the browser leaves for passkey registration", async () => {
   const session = passkeyCallbackSession("add-passkey");
-  const mfa = fakeMfaApi();
+  const cognito = fakeCognitoUser();
   render(
     <App
       session={session}
       api={fakeAccountApi()}
-      mfa={mfa}
+      cognito={cognito}
       initialPath="/callback"
       initialSearch="?code=code&state=state"
     />,
@@ -41,18 +41,18 @@ it("stays on the callback while the browser leaves for passkey registration", as
 
   await act(async () => {});
   expect(screen.getByText("Signing you in…")).toBeInTheDocument();
-  expect(mfa.finishPasskeySetup).not.toHaveBeenCalled();
+  expect(cognito.finishPasskeySetup).not.toHaveBeenCalled();
 });
 
 it("returns from hosted passkey enrollment to Security and finishes setup once", async () => {
   const session = passkeyCallbackSession("passkey-return");
-  const mfa = fakeMfaApi();
+  const cognito = fakeCognitoUser();
   render(
     <StrictMode>
       <App
         session={session}
         api={fakeAccountApi()}
-        mfa={mfa}
+        cognito={cognito}
         initialPath="/callback"
         initialSearch=""
       />
@@ -62,7 +62,7 @@ it("returns from hosted passkey enrollment to Security and finishes setup once",
   expect(
     await screen.findByText("Passkey sign-in is ready."),
   ).toBeInTheDocument();
-  expect(mfa.finishPasskeySetup).toHaveBeenCalledTimes(1);
+  expect(cognito.finishPasskeySetup).toHaveBeenCalledTimes(1);
   expect(screen.getByRole("button", { name: "Security" })).toHaveAttribute(
     "aria-current",
     "page",
@@ -83,7 +83,7 @@ describe("AccountApp MFA gating", () => {
     render(
       <AccountApp
         api={api}
-        mfa={fakeMfaApi()}
+        cognito={fakeCognitoUser()}
         onSignOut={vi.fn()}
         onAddPasskey={vi.fn()}
         passkeyResult="idle"
@@ -110,7 +110,7 @@ describe("AccountApp MFA gating", () => {
         mfaEnrolled: enrolled,
       })),
     });
-    const mfa = fakeMfaApi({
+    const cognito = fakeCognitoUser({
       preferSoftwareToken: vi.fn(async () => {
         enrolled = true;
       }),
@@ -118,7 +118,7 @@ describe("AccountApp MFA gating", () => {
     render(
       <AccountApp
         api={api}
-        mfa={mfa}
+        cognito={cognito}
         onSignOut={vi.fn()}
         onAddPasskey={vi.fn()}
         passkeyResult="idle"
@@ -137,11 +137,11 @@ describe("AccountApp MFA gating", () => {
       screen.getByRole("button", { name: "Verify and turn on" }),
     );
 
-    expect(mfa.verifySoftwareToken).toHaveBeenCalledWith(
+    expect(cognito.verifySoftwareToken).toHaveBeenCalledWith(
       "123456",
       "Authenticator app",
     );
-    expect(mfa.preferSoftwareToken).toHaveBeenCalled();
+    expect(cognito.preferSoftwareToken).toHaveBeenCalled();
     expect(
       await screen.findByRole("navigation", { name: "Account sections" }),
     ).toBeInTheDocument();
@@ -154,7 +154,7 @@ describe("AccountApp sections", () => {
     render(
       <AccountApp
         api={api}
-        mfa={fakeMfaApi()}
+        cognito={fakeCognitoUser()}
         onSignOut={vi.fn()}
         onAddPasskey={vi.fn()}
         passkeyResult="idle"
@@ -180,7 +180,7 @@ describe("AccountApp sections", () => {
     render(
       <AccountApp
         api={api}
-        mfa={fakeMfaApi()}
+        cognito={fakeCognitoUser()}
         onSignOut={vi.fn()}
         onAddPasskey={vi.fn()}
         passkeyResult="idle"
@@ -203,7 +203,7 @@ describe("AccountApp sections", () => {
     render(
       <AccountApp
         api={operatorApi}
-        mfa={fakeMfaApi()}
+        cognito={fakeCognitoUser()}
         onSignOut={vi.fn()}
         onAddPasskey={vi.fn()}
         passkeyResult="idle"

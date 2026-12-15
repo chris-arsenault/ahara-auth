@@ -1,6 +1,6 @@
-//! Cognito pre-authentication and pre-token-generation trigger for the shared
-//! pool. Refusing the event refuses the sign-in or token.
+//! Shared Cognito trigger for registration, sign-in and token issuance.
 
+mod signup;
 mod store;
 
 use access::{Denial, Grants, APPS_CLAIM, BREAK_GLASS_USERNAME};
@@ -66,6 +66,14 @@ impl Mode {
 
 async fn handler(event: LambdaEvent<serde_json::Value>) -> Result<serde_json::Value, Error> {
     let (payload, _ctx) = event.into_parts();
+
+    // Admin creation can lack an app client. Never run sign-in or owner
+    // shortcuts for a registration event.
+    match payload["triggerSource"].as_str() {
+        Some("PreSignUp_SignUp") => return signup::local(payload).await,
+        Some(source) if source.starts_with("PreSignUp_") => return Ok(payload),
+        _ => {}
+    }
 
     let cognito: CognitoEvent = serde_json::from_value(payload.clone())?;
     let client_id = &cognito.caller_context.client_id;

@@ -1,7 +1,7 @@
 # =============================================================================
 # Pool trigger
-# Cognito pre-authentication and pre-token-generation trigger for the shared
-# pool. Gates every token issue on per-user app access. The pool's
+# Cognito pre-signup, pre-authentication and pre-token-generation trigger.
+# Gates every token issue on per-user app access. The pool's
 # lambda_config in ahara-infra points here.
 # =============================================================================
 

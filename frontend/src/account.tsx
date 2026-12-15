@@ -3,7 +3,8 @@ import { useEffect, useState, type ReactNode } from "react";
 import { mfaSetupRequired, type AccountApi } from "./accountApi";
 import { AppAuthorizationsView } from "./appAuthorizations";
 import { AppsView } from "./apps";
-import type { MfaApi } from "./cognitoMfa";
+import type { CognitoUserApi } from "./cognitoUser";
+import { EmailSetup } from "./emailSetup";
 import { useAsyncData } from "./hooks";
 import { KeysView } from "./keys";
 import { MfaSetupView } from "./mfaSetup";
@@ -22,13 +23,13 @@ const tabLabels: Record<Tab, string> = {
 
 export function AccountApp({
   api,
-  mfa,
+  cognito,
   onSignOut,
   onAddPasskey,
   passkeyResult,
 }: {
   api: AccountApi;
-  mfa: MfaApi;
+  cognito: CognitoUserApi;
   onSignOut: () => void;
   onAddPasskey: () => Promise<void>;
   passkeyResult: PasskeySetupResult;
@@ -78,7 +79,7 @@ export function AccountApp({
             me={state.value}
             gated={mfaForced || mfaSetupRequired(state.value)}
             api={api}
-            mfa={mfa}
+            cognito={cognito}
             onEnrolled={onEnrolled}
             onAddPasskey={onAddPasskey}
             passkeyResult={passkeyResult}
@@ -89,23 +90,25 @@ export function AccountApp({
   );
 }
 
+type AccountContentProps = {
+  me: Me;
+  gated: boolean;
+  api: AccountApi;
+  cognito: CognitoUserApi;
+  onEnrolled: () => void;
+  onAddPasskey: () => Promise<void>;
+  passkeyResult: PasskeySetupResult;
+};
+
 function AccountContent({
   me,
   gated,
   api,
-  mfa,
+  cognito,
   onEnrolled,
   onAddPasskey,
   passkeyResult,
-}: {
-  me: Me;
-  gated: boolean;
-  api: AccountApi;
-  mfa: MfaApi;
-  onEnrolled: () => void;
-  onAddPasskey: () => Promise<void>;
-  passkeyResult: PasskeySetupResult;
-}) {
+}: AccountContentProps) {
   const initialTab = passkeyResult === "idle" ? "apps" : "security";
   const [tab, setTab] = useState<Tab>(initialTab);
 
@@ -117,7 +120,7 @@ function AccountContent({
         actions={null}
       >
         <MfaSetupView
-          mfa={mfa}
+          mfa={cognito}
           username={me.username}
           enrolled={false}
           onEnrolled={onEnrolled}
@@ -138,7 +141,7 @@ function AccountContent({
     view = (
       <AccountSecurity
         me={me}
-        mfa={mfa}
+        cognito={cognito}
         onEnrolled={onEnrolled}
         onAddPasskey={onAddPasskey}
         passkeyResult={passkeyResult}
@@ -163,20 +166,25 @@ function AccountContent({
           </button>
         ))}
       </nav>
-      {view}
+      <div className="stack">
+        {tab === "apps" || tab === "security" ? (
+          <EmailSetup api={cognito} showVerified={tab === "security"} />
+        ) : null}
+        {view}
+      </div>
     </>
   );
 }
 
 function AccountSecurity({
   me,
-  mfa,
+  cognito,
   onEnrolled,
   onAddPasskey,
   passkeyResult,
 }: {
   me: Me;
-  mfa: MfaApi;
+  cognito: CognitoUserApi;
   onEnrolled: () => void;
   onAddPasskey: () => Promise<void>;
   passkeyResult: PasskeySetupResult;
@@ -185,12 +193,12 @@ function AccountSecurity({
     <div className="stack">
       <PasskeySetup
         onAddPasskey={onAddPasskey}
-        finishSetup={mfa.finishPasskeySetup}
+        finishSetup={cognito.finishPasskeySetup}
         initialResult={passkeyResult}
       />
       <Panel title="Authenticator app" description={null} actions={null}>
         <MfaSetupView
-          mfa={mfa}
+          mfa={cognito}
           username={me.username}
           enrolled={me.mfaEnrolled}
           onEnrolled={onEnrolled}

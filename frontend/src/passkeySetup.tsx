@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { MfaApi } from "./cognitoMfa";
+import type { MfaApi } from "./cognitoUser";
 import { useAsyncAction } from "./hooks";
 import { ErrorNotice, Panel } from "./ui";
 

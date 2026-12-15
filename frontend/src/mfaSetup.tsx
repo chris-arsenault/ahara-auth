@@ -1,7 +1,7 @@
 import { ShieldCheck } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { useMemo, useState, type FormEvent } from "react";
-import type { MfaApi } from "./cognitoMfa";
+import type { MfaApi } from "./cognitoUser";
 import { useAsyncAction } from "./hooks";
 import { buildTotpSetupUri, TOTP_ISSUER } from "./totp";
 import { ErrorNotice } from "./ui";
