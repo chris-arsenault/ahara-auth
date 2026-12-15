@@ -166,12 +166,7 @@ function AccountContent({
           </button>
         ))}
       </nav>
-      <div className="stack">
-        {tab === "apps" || tab === "security" ? (
-          <EmailSetup api={cognito} showVerified={tab === "security"} />
-        ) : null}
-        {view}
-      </div>
+      {view}
     </>
   );
 }
@@ -191,6 +186,7 @@ function AccountSecurity({
 }) {
   return (
     <div className="stack">
+      <EmailSetup api={cognito} />
       <PasskeySetup
         onAddPasskey={onAddPasskey}
         finishSetup={cognito.finishPasskeySetup}

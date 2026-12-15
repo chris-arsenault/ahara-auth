@@ -4,15 +4,8 @@ import type { EmailApi } from "./cognitoUser";
 import { useAsyncAction, useAsyncData } from "./hooks";
 import { ErrorNotice, Panel } from "./ui";
 
-export function EmailSetup({
-  api,
-  showVerified,
-}: {
-  api: EmailApi;
-  showVerified: boolean;
-}) {
+export function EmailSetup({ api }: { api: EmailApi }) {
   const { state, reload } = useAsyncData(api.getEmail);
-  const [justVerified, setJustVerified] = useState(false);
   if (state.status === "loading") return null;
   if (state.status === "error") {
     return (
@@ -25,7 +18,6 @@ export function EmailSetup({
     );
   }
   if (state.value.verified) {
-    if (!showVerified && !justVerified) return null;
     return (
       <p className="notice notice-good" role="status">
         <span className="email-address">
@@ -33,10 +25,6 @@ export function EmailSetup({
         </span>
       </p>
     );
-  }
-  function verified() {
-    setJustVerified(true);
-    reload();
   }
   return (
     <Panel
@@ -47,7 +35,7 @@ export function EmailSetup({
       <Enrollment
         api={api}
         initialAddress={state.value.address}
-        onVerified={verified}
+        onVerified={reload}
       />
     </Panel>
   );

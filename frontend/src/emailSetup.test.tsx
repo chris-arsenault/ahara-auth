@@ -22,17 +22,25 @@ function openAccount(cognito: CognitoUserApi) {
   return userEvent.setup();
 }
 
-it("lets an account without email use its apps, then verifies a code with a leading zero", async () => {
+it("loads email setup only in Security and accepts a code with a leading zero", async () => {
   let verified = false;
   const address = "dana@example.org";
   const api = fakeCognitoUser({
-    getEmail: async () => ({ address: verified ? address : "", verified }),
+    getEmail: vi.fn(async () => ({
+      address: verified ? address : "",
+      verified,
+    })),
     verifyEmail: vi.fn(async () => {
       verified = true;
     }),
   });
   const user = openAccount(api);
   expect(await screen.findByText("Your apps")).toBeInTheDocument();
+  expect(api.getEmail).not.toHaveBeenCalled();
+  expect(
+    screen.queryByText("Sign-in and password recovery"),
+  ).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Security" }));
   await user.type(
     await screen.findByRole("textbox", { name: "Email address" }),
     address,
@@ -50,6 +58,8 @@ it("lets an account without email use its apps, then verifies a code with a lead
     await screen.findByText(/Verified email · dana@example.org/),
   ).toBeInTheDocument();
   expect(screen.queryByText("Resend code")).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Apps" }));
+  expect(screen.queryByText(/Verified email/)).not.toBeInTheDocument();
 });
 
 it("resumes an unverified address, allows resending a code and correcting an address", async () => {
@@ -60,6 +70,7 @@ it("resumes an unverified address, allows resending a code and correcting an add
     },
   });
   const user = openAccount(api);
+  await user.click(await screen.findByRole("button", { name: "Security" }));
   const code = await screen.findByLabelText("Email verification code");
   expect(api.addEmail).not.toHaveBeenCalled();
   expect(api.resendEmailCode).not.toHaveBeenCalled();

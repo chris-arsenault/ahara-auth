@@ -22,8 +22,9 @@ chat connectors, the pre-signup trigger confirms a username-only account
 without verifying a contact method. The existing
 sign-in and token checks still determine app access and MFA.
 
-After signing in, open [Ahara Account](https://account.ahara.io/). On Apps
-or Security, enter your email address, select **Send verification code**,
+After signing in, open [Ahara Account](https://account.ahara.io/) and select
+**Security**. Under **Sign-in and password recovery**, enter your email
+address and select **Send verification code**,
 then enter the code and select **Verify email**. You can return to finish
 verification, resend a code or correct a typo. Verification enables email
 sign-in and password recovery. Until then, use your username.
