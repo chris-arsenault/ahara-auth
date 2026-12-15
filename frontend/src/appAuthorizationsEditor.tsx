@@ -1,11 +1,25 @@
 import { Plus, Save, X } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   DEFAULT_ROLE,
   ROLES,
   type CatalogApp,
   type Draft,
 } from "./appAuthorizationsTypes";
+
+// On phones the editor follows the user list, potentially below the fold.
+function EditorHeading({ username }: { username: string | null }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    heading.current?.focus();
+  }, [username]);
+
+  return (
+    <h2 tabIndex={-1} ref={heading}>
+      {username === null ? "Add user" : `Edit ${username}`}
+    </h2>
+  );
+}
 
 export function AuthorizationEditor({
   draft,
@@ -29,7 +43,7 @@ export function AuthorizationEditor({
 
   return (
     <form className="form admin-column" onSubmit={onSubmit}>
-      <h3>{draft.isNew ? "Add user" : `Edit ${draft.username}`}</h3>
+      <EditorHeading username={draft.isNew ? null : draft.username} />
       <label className="field">
         <span>Username</span>
         <input

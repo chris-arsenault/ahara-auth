@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <title>Ahara Account</title>
-  <rect width="64" height="64" rx="14" fill="#232014" />
-  <circle cx="32" cy="24" r="10" fill="#f1ebdd" />
-  <path fill="#f1ebdd" d="M14 52c0-10 8-16 18-16s18 6 18 16Z" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">
+  <title>Ahara</title>
+  <path fill="#2758dc" d="M1 35 16.6 5a3.8 3.8 0 0 1 6.8 0L39 35H28L20 18 12 35Z"/>
+  <path fill="#14b8ba" d="m1 35 10-19 5.6 10.7L12 35Z"/>
+  <path fill="#5992ff" d="M15.4 35 20 25.8 24.6 35Z"/>
 </svg>

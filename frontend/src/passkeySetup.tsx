@@ -1,3 +1,4 @@
+import { Fingerprint } from "lucide-react";
 import { useState } from "react";
 import type { MfaApi } from "./cognitoUser";
 import { useAsyncAction } from "./hooks";
@@ -29,8 +30,8 @@ export function PasskeySetup({
   return (
     <Panel
       title="Passkeys"
-      description="Save a passkey in 1Password or another passkey manager to use at Ahara sign-in."
-      actions={null}
+      icon={Fingerprint}
+      description="Sign in with a passkey saved on your device or in a password manager."
     >
       {result === "ready" && <p role="status">Passkey sign-in is ready.</p>}
       {result === "missing" && <p role="status">No passkey was saved.</p>}

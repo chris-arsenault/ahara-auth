@@ -1,4 +1,5 @@
-import { ShieldCheck, UserPlus } from "lucide-react";
+import { PageHeading } from "./frame";
+import { UserPlus } from "lucide-react";
 import { useCallback, useState, type FormEvent } from "react";
 import { AuthorizationEditor } from "./appAuthorizationsEditor";
 import {
@@ -14,7 +15,7 @@ import {
 } from "./appAuthorizationsTypes";
 import { useAsyncAction, useAsyncData } from "./hooks";
 import type { AccountUser } from "./types";
-import { ConfirmButton, ErrorNotice, LoadingNotice, Panel } from "./ui";
+import { ConfirmButton, ErrorNotice, LoadingNotice } from "./ui";
 
 /** Loads users and the app catalog; runs list, edit and delete actions. */
 function useAccountsAdmin(apiClient: AppAuthorizationsApi) {
@@ -89,42 +90,43 @@ export function AppAuthorizationsView({
   const { state, editing, action } = admin;
 
   return (
-    <Panel
-      title="Accounts"
-      description="Operator view: every Ahara account and the apps it may use."
-      actions={<ShieldCheck aria-hidden="true" size={18} />}
-    >
-      <ErrorNotice message={action.error} />
-      {state.status === "loading" ? (
-        <LoadingNotice label="Loading users" />
-      ) : null}
-      {state.status === "error" ? (
-        <ErrorNotice message={state.message} />
-      ) : null}
-      {state.status === "ready" ? (
-        <div className="admin-grid">
-          <UserList
-            users={state.value.users}
-            busy={action.busy}
-            onAdd={admin.startAdd}
-            onEdit={admin.startEdit}
-            onDelete={admin.deleteUser}
-          />
-          {editing ? (
-            <AuthorizationEditor
-              draft={editing}
-              catalog={state.value.catalog}
+    <>
+      <PageHeading title="Accounts">
+        Add users and manage their app permissions.
+      </PageHeading>
+      <section className="panel" aria-label="Accounts">
+        <ErrorNotice message={action.error} />
+        {state.status === "loading" ? (
+          <LoadingNotice label="Loading users" />
+        ) : null}
+        {state.status === "error" ? (
+          <ErrorNotice message={state.message} />
+        ) : null}
+        {state.status === "ready" ? (
+          <div className="admin-grid">
+            <UserList
+              users={state.value.users}
               busy={action.busy}
-              setDraft={admin.setEditing}
-              onCancel={admin.cancelEdit}
-              onSubmit={admin.saveUser}
+              onAdd={admin.startAdd}
+              onEdit={admin.startEdit}
+              onDelete={admin.deleteUser}
             />
-          ) : (
-            <Catalog catalog={state.value.catalog} />
-          )}
-        </div>
-      ) : null}
-    </Panel>
+            {editing ? (
+              <AuthorizationEditor
+                draft={editing}
+                catalog={state.value.catalog}
+                busy={action.busy}
+                setDraft={admin.setEditing}
+                onCancel={admin.cancelEdit}
+                onSubmit={admin.saveUser}
+              />
+            ) : (
+              <Catalog catalog={state.value.catalog} />
+            )}
+          </div>
+        ) : null}
+      </section>
+    </>
   );
 }
 
@@ -144,7 +146,7 @@ function UserList({
   return (
     <section className="admin-column" aria-label="Users">
       <div className="admin-column-heading">
-        <h3>Users</h3>
+        <h2>Users</h2>
         <button className="button button-quiet" type="button" onClick={onAdd}>
           <UserPlus aria-hidden="true" size={15} />
           Add
@@ -160,22 +162,24 @@ function UserList({
               </span>
               <small className="item-meta">{appSummary(user)}</small>
             </div>
-            <button
-              className="button button-quiet"
-              type="button"
-              aria-label={`Edit ${user.username}`}
-              onClick={() => onEdit(user)}
-            >
-              Edit
-            </button>
-            <ConfirmButton
-              label="Delete"
-              confirmLabel="Confirm delete"
-              subject={user.username}
-              value={user.username}
-              disabled={busy || user.username === BREAK_GLASS_USERNAME}
-              onConfirm={onDelete}
-            />
+            <div className="admin-actions">
+              <button
+                className="button button-quiet"
+                type="button"
+                aria-label={`Edit ${user.username}`}
+                onClick={() => onEdit(user)}
+              >
+                Edit
+              </button>
+              <ConfirmButton
+                label="Delete"
+                confirmLabel="Confirm delete"
+                subject={user.username}
+                value={user.username}
+                disabled={busy || user.username === BREAK_GLASS_USERNAME}
+                onConfirm={onDelete}
+              />
+            </div>
           </li>
         ))}
       </ul>
@@ -186,7 +190,7 @@ function UserList({
 function Catalog({ catalog }: { catalog: CatalogApp[] }) {
   return (
     <section className="admin-column" aria-label="Applications">
-      <h3>Applications</h3>
+      <h2>Applications</h2>
       <ul className="item-list">
         {catalog.map((app) => (
           <li key={app.key} className="item-row">

@@ -1,10 +1,17 @@
-import { LogOut } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import {
+  LayoutGrid,
+  KeyRound,
+  ShieldCheck,
+  UsersRound,
+  Smartphone,
+} from "lucide-react";
+import { useEffect, useState } from "react";
 import { mfaSetupRequired, type AccountApi } from "./accountApi";
 import { AppAuthorizationsView } from "./appAuthorizations";
 import { AppsView } from "./apps";
 import type { CognitoUserApi } from "./cognitoUser";
 import { EmailSetup } from "./emailSetup";
+import { AccountFrame, PageHeading } from "./frame";
 import { useAsyncData } from "./hooks";
 import { KeysView } from "./keys";
 import { MfaSetupView } from "./mfaSetup";
@@ -14,12 +21,49 @@ import { ErrorNotice, LoadingNotice, Panel } from "./ui";
 
 type Tab = "apps" | "keys" | "security" | "accounts";
 
-const tabLabels: Record<Tab, string> = {
-  apps: "Apps",
-  keys: "API keys",
-  security: "Security",
-  accounts: "Accounts",
+const sections = {
+  apps: { label: "Apps", icon: LayoutGrid },
+  keys: { label: "API keys", icon: KeyRound },
+  security: { label: "Security", icon: ShieldCheck },
+  accounts: { label: "Accounts", icon: UsersRound },
 };
+
+function AccountNav({
+  tab,
+  operator,
+  select,
+}: {
+  tab: Tab;
+  operator: boolean;
+  select: (tab: Tab) => void;
+}) {
+  const tabs: Tab[] = operator
+    ? ["apps", "keys", "security", "accounts"]
+    : ["apps", "keys", "security"];
+  return (
+    <nav className="tabs" aria-label="Account sections">
+      {tabs.map((name) => {
+        const { icon: Icon, label } = sections[name];
+        return (
+          <button
+            key={name}
+            type="button"
+            className="tab"
+            aria-current={name === tab ? "page" : undefined}
+            onClick={() => select(name)}
+          >
+            <Icon aria-hidden="true" size={18} />
+            {label}
+          </button>
+        );
+      })}
+    </nav>
+  );
+}
+
+function enrollmentRequired(me: Me | null, forced: boolean) {
+  return me !== null && (forced || mfaSetupRequired(me));
+}
 
 export function AccountApp({
   api,
@@ -52,45 +96,52 @@ export function AccountApp({
     reload();
   }
 
-  const username = state.status === "ready" ? state.value.username : "";
+  const [tab, setTab] = useState<Tab>(
+    passkeyResult === "idle" ? "apps" : "security",
+  );
+  const me = state.status === "ready" ? state.value : null;
+  const gated = enrollmentRequired(me, mfaForced);
   return (
-    <div className="app-shell">
-      <header className="topbar">
-        <span className="brand">Ahara Account</span>
-        <span className="topbar-user">{username}</span>
-        <button
-          className="button button-quiet"
-          type="button"
-          onClick={onSignOut}
-        >
-          <LogOut aria-hidden="true" size={16} />
-          Sign out
-        </button>
-      </header>
-      <main className="content">
-        {state.status === "loading" ? (
-          <LoadingNotice label="Loading your account" />
-        ) : null}
-        {state.status === "error" ? (
+    <AccountFrame
+      username={me?.username ?? ""}
+      onSignOut={onSignOut}
+      navigation={
+        me &&
+        !gated && (
+          <AccountNav tab={tab} operator={me.operator} select={setTab} />
+        )
+      }
+    >
+      {state.status === "error" && (
+        <div className="centered">
+          <h1>Couldn’t load your account</h1>
           <ErrorNotice message={state.message} />
-        ) : null}
-        {state.status === "ready" ? (
-          <AccountContent
-            me={state.value}
-            gated={mfaForced || mfaSetupRequired(state.value)}
-            api={api}
-            cognito={cognito}
-            onEnrolled={onEnrolled}
-            onAddPasskey={onAddPasskey}
-            passkeyResult={passkeyResult}
-          />
-        ) : null}
-      </main>
-    </div>
+          <button type="button" className="button" onClick={reload}>
+            Try again
+          </button>
+        </div>
+      )}
+      {state.status === "loading" && (
+        <LoadingNotice label="Loading your account" />
+      )}
+      {me && (
+        <AccountContent
+          tab={tab}
+          me={me}
+          gated={gated}
+          api={api}
+          cognito={cognito}
+          onEnrolled={onEnrolled}
+          onAddPasskey={onAddPasskey}
+          passkeyResult={passkeyResult}
+        />
+      )}
+    </AccountFrame>
   );
 }
 
 type AccountContentProps = {
+  tab: Tab;
   me: Me;
   gated: boolean;
   api: AccountApi;
@@ -101,6 +152,7 @@ type AccountContentProps = {
 };
 
 function AccountContent({
+  tab,
   me,
   gated,
   api,
@@ -109,97 +161,54 @@ function AccountContent({
   onAddPasskey,
   passkeyResult,
 }: AccountContentProps) {
-  const initialTab = passkeyResult === "idle" ? "apps" : "security";
-  const [tab, setTab] = useState<Tab>(initialTab);
-
   if (gated) {
     return (
-      <Panel
-        title="Set up multi-factor authentication"
-        description="Your account has access to internal Ahara apps, so it must use an authenticator app. Set one up to continue; the rest of your account opens once it is done."
-        actions={null}
-      >
-        <MfaSetupView
-          mfa={cognito}
-          username={me.username}
-          enrolled={false}
-          onEnrolled={onEnrolled}
-        />
-      </Panel>
+      <>
+        <PageHeading title="Protect your account">
+          Your account has access to internal Ahara apps. Set up an
+          authenticator app to continue.
+        </PageHeading>
+        <Panel
+          title="Multi-factor authentication"
+          icon={Smartphone}
+          description={null}
+        >
+          <MfaSetupView
+            mfa={cognito}
+            username={me.username}
+            enrolled={false}
+            onEnrolled={onEnrolled}
+          />
+        </Panel>
+      </>
     );
   }
 
-  const tabs: Tab[] = me.operator
-    ? ["apps", "keys", "security", "accounts"]
-    : ["apps", "keys", "security"];
-  let view: ReactNode;
-  if (tab === "apps") {
-    view = <AppsView api={api} />;
-  } else if (tab === "keys") {
-    view = <KeysView api={api} />;
-  } else if (tab === "security") {
-    view = (
-      <AccountSecurity
-        me={me}
-        cognito={cognito}
-        onEnrolled={onEnrolled}
-        onAddPasskey={onAddPasskey}
-        passkeyResult={passkeyResult}
-      />
-    );
-  } else {
-    view = <AppAuthorizationsView apiClient={api} />;
-  }
-
+  if (tab === "apps") return <AppsView api={api} />;
+  if (tab === "keys") return <KeysView api={api} />;
+  if (tab === "accounts" && me.operator)
+    return <AppAuthorizationsView apiClient={api} />;
   return (
     <>
-      <nav className="tabs" aria-label="Account sections">
-        {tabs.map((name) => (
-          <button
-            key={name}
-            type="button"
-            className={name === tab ? "tab tab-active" : "tab"}
-            aria-current={name === tab ? "page" : undefined}
-            onClick={() => setTab(name)}
-          >
-            {tabLabels[name]}
-          </button>
-        ))}
-      </nav>
-      {view}
-    </>
-  );
-}
-
-function AccountSecurity({
-  me,
-  cognito,
-  onEnrolled,
-  onAddPasskey,
-  passkeyResult,
-}: {
-  me: Me;
-  cognito: CognitoUserApi;
-  onEnrolled: () => void;
-  onAddPasskey: () => Promise<void>;
-  passkeyResult: PasskeySetupResult;
-}) {
-  return (
-    <div className="stack">
-      <EmailSetup api={cognito} />
-      <PasskeySetup
-        onAddPasskey={onAddPasskey}
-        finishSetup={cognito.finishPasskeySetup}
-        initialResult={passkeyResult}
-      />
-      <Panel title="Authenticator app" description={null} actions={null}>
-        <MfaSetupView
-          mfa={cognito}
-          username={me.username}
-          enrolled={me.mfaEnrolled}
-          onEnrolled={onEnrolled}
+      <PageHeading title="Security">
+        Choose how you sign in and recover access to your account.
+      </PageHeading>
+      <div className="stack security">
+        <EmailSetup api={cognito} />
+        <PasskeySetup
+          onAddPasskey={onAddPasskey}
+          finishSetup={cognito.finishPasskeySetup}
+          initialResult={passkeyResult}
         />
-      </Panel>
-    </div>
+        <Panel title="Authenticator app" icon={Smartphone} description={null}>
+          <MfaSetupView
+            mfa={cognito}
+            username={me.username}
+            enrolled={me.mfaEnrolled}
+            onEnrolled={onEnrolled}
+          />
+        </Panel>
+      </div>
+    </>
   );
 }

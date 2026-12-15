@@ -1,3 +1,4 @@
+import { Mail } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { ApiClientError } from "./apiCore";
 import type { EmailApi } from "./cognitoUser";
@@ -6,37 +7,46 @@ import { ErrorNotice, Panel } from "./ui";
 
 export function EmailSetup({ api }: { api: EmailApi }) {
   const { state, reload } = useAsyncData(api.getEmail);
-  if (state.status === "loading") return null;
-  if (state.status === "error") {
-    return (
-      <div className="notice notice-error" role="alert">
-        Could not load your email address.
-        <button className="button button-quiet" type="button" onClick={reload}>
-          Retry
-        </button>
-      </div>
-    );
-  }
-  if (state.value.verified) {
-    return (
-      <p className="notice notice-good" role="status">
-        <span className="email-address">
-          Verified email · {state.value.address}
-        </span>
-      </p>
-    );
-  }
   return (
     <Panel
       title="Sign-in and password recovery"
-      actions={null}
-      description="Verify an email address to sign in with it and reset your password. You can keep using your username."
+      icon={Mail}
+
+      description={null}
     >
-      <Enrollment
-        api={api}
-        initialAddress={state.value.address}
-        onVerified={reload}
-      />
+      {state.status === "loading" && <p role="status">Loading your email…</p>}
+      {state.status === "error" && (
+        <div className="notice notice-error" role="alert">
+          Could not load your email address.
+          <button
+            className="button button-quiet"
+            type="button"
+            onClick={reload}
+          >
+            Retry
+          </button>
+        </div>
+      )}
+      {state.status === "ready" &&
+        (state.value.verified ? (
+          <p className="notice notice-good" role="status">
+            <span className="email-address">
+              Verified email · {state.value.address}
+            </span>
+          </p>
+        ) : (
+          <>
+            <p>
+              Verify your email to sign in with it and reset your password. Your
+              username will still work.
+            </p>
+            <Enrollment
+              api={api}
+              initialAddress={state.value.address}
+              onVerified={reload}
+            />
+          </>
+        ))}
     </Panel>
   );
 }

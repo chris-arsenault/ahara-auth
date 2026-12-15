@@ -3,6 +3,7 @@ import { AccountApp } from "./account";
 import type { AccountApi } from "./accountApi";
 import { errorMessage } from "./apiCore";
 import type { CognitoUserApi } from "./cognitoUser";
+import { AccountFrame } from "./frame";
 import type { PasskeySetupResult } from "./passkeySetup";
 import type { Session } from "./session";
 
@@ -37,16 +38,22 @@ export function App({
 
   if (path === "/callback") {
     return (
-      <CallbackScreen
-        session={session}
-        search={initialSearch}
-        finishPasskeySetup={cognito.finishPasskeySetup}
-        onSignedIn={onSignedIn}
-      />
+      <AccountFrame username="" onSignOut={null} navigation={null}>
+        <CallbackScreen
+          session={session}
+          search={initialSearch}
+          finishPasskeySetup={cognito.finishPasskeySetup}
+          onSignedIn={onSignedIn}
+        />
+      </AccountFrame>
     );
   }
   if (!session.hasTokens()) {
-    return <SignInRedirect session={session} />;
+    return (
+      <AccountFrame username="" onSignOut={null} navigation={null}>
+        <SignInRedirect session={session} />
+      </AccountFrame>
+    );
   }
   return (
     <AccountApp
@@ -70,11 +77,15 @@ function SignInRedirect({ session }: { session: AppSession }) {
   }, [session]);
   if (failure) {
     return (
-      <main className="centered">
+      <div className="centered">
+        <h1>Couldn’t start sign-in</h1>
         <p className="notice notice-error" role="alert">
           {failure}
         </p>
-      </main>
+        <a className="button" href="/">
+          Try again
+        </a>
+      </div>
     );
   }
   return <CenteredMessage text="Redirecting to sign in…" />;
@@ -137,22 +148,24 @@ function CallbackScreen({
     return <CenteredMessage text="Signing you in…" />;
   }
   return (
-    <main className="centered">
+    <div className="centered">
       <h1>Sign-in did not complete</h1>
       <p className="notice notice-error" role="alert">
-        {failure}
+        {failure === "access_denied"
+          ? "Ahara couldn’t authorize this sign-in. Check that you’re using the right account."
+          : failure}
       </p>
       <button className="button" type="button" onClick={retry}>
         Sign in again
       </button>
-    </main>
+    </div>
   );
 }
 
 function CenteredMessage({ text }: { text: string }) {
   return (
-    <main className="centered">
+    <div className="centered">
       <p role="status">{text}</p>
-    </main>
+    </div>
   );
 }

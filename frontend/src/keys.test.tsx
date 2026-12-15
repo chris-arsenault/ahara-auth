@@ -44,6 +44,7 @@ describe("KeysView create flow", () => {
     expect(
       await screen.findByText("You have no API keys."),
     ).toBeInTheDocument();
+    await user.click(screen.getByText("How to use a key"));
     expect(
       screen.getByText(/Authorization: Bearer ahara_/),
     ).toBeInTheDocument();
@@ -73,7 +74,7 @@ describe("KeysView create flow", () => {
     expect(within(notice).getByRole("button", { name: "Copy" })).toBeEnabled();
 
     // The list shows the stored record, never the secret.
-    const list = screen.getByRole("region", { name: "API keys" });
+    const list = screen.getByRole("region", { name: "Your keys" });
     expect(await within(list).findByText("laptop agent")).toBeInTheDocument();
     expect(within(list).queryByText(FULL_KEY)).not.toBeInTheDocument();
     expect(screen.getAllByText(FULL_KEY)).toHaveLength(1);

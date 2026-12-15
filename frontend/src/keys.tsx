@@ -1,3 +1,5 @@
+import { KeyRound, Plus } from "lucide-react";
+import { PageHeading } from "./frame";
 import { useState } from "react";
 import type { AccountApi } from "./accountApi";
 import { useAsyncData } from "./hooks";
@@ -28,61 +30,69 @@ export function KeysView({ api }: { api: KeysApi }) {
   }
 
   return (
-    <div className="stack">
-      {created ? (
-        <CreatedKeyNotice created={created} onDismiss={dismissCreated} />
-      ) : null}
-      <Panel
-        title="API keys"
-        description="Keys let scripts and coding agents call Ahara apps as you."
-        actions={null}
-      >
-        <UsageNote />
-        {keys.state.status === "loading" ? (
-          <LoadingNotice label="Loading keys" />
+    <>
+      <PageHeading title="API keys">
+        Give a script or coding agent access to selected apps.
+      </PageHeading>
+      <div className="stack">
+        {created ? (
+          <CreatedKeyNotice created={created} onDismiss={dismissCreated} />
         ) : null}
-        {keys.state.status === "error" ? (
-          <ErrorNotice message={keys.state.message} />
-        ) : null}
-        {keys.state.status === "ready" ? (
-          <KeyList keys={keys.state.value} api={api} onChanged={keys.reload} />
-        ) : null}
-      </Panel>
-      <Panel title="Create a key" description={null} actions={null}>
-        {apps.state.status === "loading" ? (
-          <LoadingNotice label="Loading apps" />
-        ) : null}
-        {apps.state.status === "error" ? (
-          <ErrorNotice message={apps.state.message} />
-        ) : null}
-        {apps.state.status === "ready" ? (
-          <CreateKeyForm
-            apps={keyEligibleApps(apps.state.value)}
-            api={api}
-            onCreated={onCreated}
-          />
-        ) : null}
-      </Panel>
-    </div>
+        <Panel title="Your keys" icon={KeyRound} description={null}>
+          {keys.state.status === "loading" ? (
+            <LoadingNotice label="Loading keys" />
+          ) : null}
+          {keys.state.status === "error" ? (
+            <ErrorNotice message={keys.state.message} />
+          ) : null}
+          {keys.state.status === "ready" ? (
+            <KeyList
+              keys={keys.state.value}
+              api={api}
+              onChanged={keys.reload}
+            />
+          ) : null}
+          <UsageNote />
+        </Panel>
+        <Panel
+          title="Create a key"
+          icon={Plus}
+          description="Choose the apps this key can use and when it expires."
+        >
+          {apps.state.status === "loading" ? (
+            <LoadingNotice label="Loading apps" />
+          ) : null}
+          {apps.state.status === "error" ? (
+            <ErrorNotice message={apps.state.message} />
+          ) : null}
+          {apps.state.status === "ready" ? (
+            <CreateKeyForm
+              apps={keyEligibleApps(apps.state.value)}
+              api={api}
+              onCreated={onCreated}
+            />
+          ) : null}
+        </Panel>
+      </div>
+    </>
   );
 }
 
 function UsageNote() {
   return (
-    <div className="usage-note">
-      <h3>Using a key from a coding agent or script</h3>
+    <details className="usage-note">
+      <summary>How to use a key</summary>
       <p>
-        Send the key as a bearer token to the product&apos;s normal URL, the
-        same address you open in the browser:
+        Send this header with requests to the app’s API or connector endpoint.
+        Replace the example with your key.
       </p>
       <pre>
         <code>Authorization: Bearer ahara_…</code>
       </pre>
       <p>
-        The Ahara edge swaps the key for a short-lived token before the request
-        reaches the product. There is nothing else to configure: no token
-        exchange, no client ID and no separate API host.
+        Keep the key private. Revoke it here if you stop using it or share it by
+        accident.
       </p>
-    </div>
+    </details>
   );
 }

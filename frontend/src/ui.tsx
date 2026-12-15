@@ -1,26 +1,29 @@
+import type { LucideIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 export function Panel({
+  icon: Icon,
   title,
   description,
-  actions,
   children,
 }: {
+  icon: LucideIcon;
   title: string;
   description: ReactNode;
-  actions: ReactNode;
   children: ReactNode;
 }) {
   return (
     <section className="panel" aria-label={title}>
       <header className="panel-header">
         <div>
-          <h2>{title}</h2>
+          <h2>
+            <Icon aria-hidden="true" size={20} />
+            {title}
+          </h2>
           {description ? (
             <p className="panel-description">{description}</p>
           ) : null}
         </div>
-        {actions}
       </header>
       {children}
     </section>

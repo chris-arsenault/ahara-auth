@@ -23,8 +23,10 @@ const users: AccountUser[] = [
   },
 ];
 
-function api() {
-  return fakeAccountApi({ listUsers: vi.fn(async () => users) });
+function renderAdmin() {
+  const apiClient = fakeAccountApi({ listUsers: vi.fn(async () => users) });
+  render(<AppAuthorizationsView apiClient={apiClient} />);
+  return { apiClient, user: userEvent.setup() };
 }
 
 /** A throwaway initial credential typed into the form. */
@@ -32,9 +34,7 @@ const INITIAL_SECRET = "TemporaryPass123";
 
 describe("AppAuthorizationsView", () => {
   it("renders users and saves a new user's app roles and password", async () => {
-    const user = userEvent.setup();
-    const apiClient = api();
-    render(<AppAuthorizationsView apiClient={apiClient} />);
+    const { apiClient, user } = renderAdmin();
 
     expect(await screen.findByText("chris")).toBeInTheDocument();
     expect(screen.getByText("global override")).toBeInTheDocument();
@@ -59,14 +59,13 @@ describe("AppAuthorizationsView", () => {
   });
 
   it("edits an existing user without a password field", async () => {
-    const user = userEvent.setup();
-    const apiClient = api();
-    render(<AppAuthorizationsView apiClient={apiClient} />);
+    const { apiClient, user } = renderAdmin();
 
     await user.click(await screen.findByRole("button", { name: "Edit dana" }));
     expect(
       screen.queryByLabelText("Initial password (optional)"),
     ).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Edit dana" })).toHaveFocus();
     expect(screen.getByLabelText("Username")).toBeDisabled();
     // Grants outside the catalog stay editable, with their current role.
     expect(screen.getByLabelText("Role for legacy")).toHaveValue("custom");
@@ -84,9 +83,7 @@ describe("AppAuthorizationsView", () => {
   });
 
   it("deletes after confirmation and protects the break-glass account", async () => {
-    const user = userEvent.setup();
-    const apiClient = api();
-    render(<AppAuthorizationsView apiClient={apiClient} />);
+    const { apiClient, user } = renderAdmin();
 
     expect(
       await screen.findByRole("button", { name: "Delete chris" }),
