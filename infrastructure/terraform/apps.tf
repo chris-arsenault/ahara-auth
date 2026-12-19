@@ -33,6 +33,14 @@ locals {
       "linkdrop-app" = { policy = "granted", internal = true, name = "Linkdrop", resource = "https://api.linkdrop.ahara.io" }
       # Same policy as the default; the resource is the plan MCP address the backend requires as aud.
       sulion = { policy = "granted", internal = true, name = "Sulion", resource = "https://sulion.services.ahara.io/mcp" }
+      # Internal apps sharing ahara-auth-web; registered so the owner's break-glass
+      # token and per-user grants populate their ahara_apps claim.
+      "ahara-business-app"     = { policy = "granted", internal = true, name = "Ahara Mail" }
+      "score-shelf-app"        = { policy = "granted", internal = true, name = "Score Shelf" }
+      dosekit                  = { policy = "granted", internal = true, name = "DoseKit" }
+      svap                     = { policy = "granted", internal = true, name = "SVAP" }
+      "tsonu-canon"            = { policy = "granted", internal = true, name = "Tsonu Canon" }
+      "biopticon-probe-mobile" = { policy = "granted", internal = true, name = "Biopticon Probe" }
     }
   }
 }
