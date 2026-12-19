@@ -36,6 +36,7 @@ locals {
       # Internal apps sharing ahara-auth-web; registered so the owner's break-glass
       # token and per-user grants populate their ahara_apps claim.
       "ahara-business-app"     = { policy = "granted", internal = true, name = "Ahara Mail" }
+      airwave                  = { policy = "granted", internal = true, name = "Airwave" }
       "score-shelf-app"        = { policy = "granted", internal = true, name = "Score Shelf" }
       dosekit                  = { policy = "granted", internal = true, name = "DoseKit" }
       svap                     = { policy = "granted", internal = true, name = "SVAP" }
