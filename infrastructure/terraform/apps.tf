@@ -42,6 +42,7 @@ locals {
       svap                     = { policy = "granted", internal = true, name = "SVAP" }
       "tsonu-canon"            = { policy = "granted", internal = true, name = "Tsonu Canon" }
       "tsonu-music"            = { policy = "granted", internal = true, name = "Tsonu Music" }
+      canonry                  = { policy = "granted", internal = true, name = "Canonry" }
       "biopticon-probe-mobile" = { policy = "granted", internal = true, name = "Biopticon Probe" }
     }
   }
