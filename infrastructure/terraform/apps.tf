@@ -22,6 +22,7 @@ locals {
       # and non-MCP clients; agents.tf also registers each full /mcp URL.
       tastebase           = { policy = "granted", internal = true, name = "Tastebase", resource = "https://api.tastebase.ahara.io" }
       pathiel             = { policy = "open", internal = false, name = "Pathiel", resource = "https://api.pathiel.ahara.io" }
+      voltaflora          = { policy = "open", internal = false, name = "Voltaflora", resource = "https://api.voltaflora.ahara.io" }
       "vellum-and-vector" = { policy = "open", internal = false, name = "Vellum & Vector", resource = "https://api.maps.ahara.io" }
       # The relay host carries WebSockets and stays off CloudFront; API keys
       # reach Arconis MCP through mcp.arconis.ahara.io, which the edge fronts.
