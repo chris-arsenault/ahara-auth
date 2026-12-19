@@ -17,6 +17,11 @@ pub const BREAK_GLASS_USERNAME: &str = "chris";
 /// the product's app key).
 pub const APPS_CLAIM: &str = "ahara_apps";
 
+/// Client-map key for the shared public PKCE web client (`ahara-auth-web`).
+/// One client and one managed-login branding serve every Ahara web SPA;
+/// per-app authorization is enforced at each product's ALB via `ahara_apps`.
+pub const SHARED_WEB_APP_KEY: &str = "web";
+
 /// Who may use an app.
 #[derive(Clone, Copy, Debug, Default, Deserialize, serde::Serialize, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case")]
@@ -177,8 +182,8 @@ pub struct Admission<'a> {
 }
 
 /// The policy rule for any client: registered clients go through [`admit`];
-/// CIMD clients are admitted on account-level checks alone (MFA), since the
-/// product is only known from the token's `aud`.
+/// CIMD clients and the shared public web client (`web`) are admitted on
+/// account-level checks alone (MFA), since each product's ALB checks `ahara_apps`.
 pub fn admit_client<'a>(
     client_id: &str,
     client_map: &'a ClientMap,
@@ -188,6 +193,12 @@ pub fn admit_client<'a>(
     if is_metadata_client(client_id) && !client_map.contains_key(client_id) {
         return Ok(Admission {
             app_key: None,
+            needs_mfa: needs_mfa(registry, grants),
+        });
+    }
+    if client_map.get(client_id).map(String::as_str) == Some(SHARED_WEB_APP_KEY) {
+        return Ok(Admission {
+            app_key: Some(SHARED_WEB_APP_KEY),
             needs_mfa: needs_mfa(registry, grants),
         });
     }

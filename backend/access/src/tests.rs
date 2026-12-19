@@ -217,6 +217,28 @@ fn metadata_client_still_requires_mfa_for_internal_accounts() {
 }
 
 #[test]
+fn shared_web_client_admits_any_account_and_enforces_account_mfa() {
+    let mut map = client_map();
+    map.insert("shared-web-id".to_string(), SHARED_WEB_APP_KEY.to_string());
+    let reg = registry();
+
+    assert_eq!(
+        admit_client("shared-web-id", &map, &reg, &grants(&[])).unwrap(),
+        Admission {
+            app_key: Some(SHARED_WEB_APP_KEY),
+            needs_mfa: false,
+        }
+    );
+    assert_eq!(
+        admit_client("shared-web-id", &map, &reg, &grants(&["sulion"])).unwrap(),
+        Admission {
+            app_key: Some(SHARED_WEB_APP_KEY),
+            needs_mfa: true,
+        }
+    );
+}
+
+#[test]
 fn registered_clients_keep_the_app_rule_through_admit_client() {
     let map = client_map();
     let registry = registry();

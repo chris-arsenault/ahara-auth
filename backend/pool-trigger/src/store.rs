@@ -75,7 +75,13 @@ async fn parameter(ssm: &SsmClient, param_env: &str) -> Result<String, Error> {
 }
 
 pub async fn client_map(clients: &Clients) -> Result<ClientMap, Error> {
-    CLIENT_MAP.get(&clients.ssm, "CLIENT_MAP_PARAM").await
+    let mut map = CLIENT_MAP.get(&clients.ssm, "CLIENT_MAP_PARAM").await?;
+    if let Ok(web_id) = env::var("WEB_CLIENT_ID") {
+        if !web_id.trim().is_empty() {
+            map.insert(web_id, access::SHARED_WEB_APP_KEY.to_string());
+        }
+    }
+    Ok(map)
 }
 
 pub async fn registry(clients: &Clients) -> Result<Registry, Error> {

@@ -81,6 +81,7 @@ module "pool_trigger" {
     TABLE_NAME       = local.access_table_name
     CLIENT_MAP_PARAM = local.client_map_param
     REGISTRY_PARAM   = aws_ssm_parameter.app_registry.name
+    WEB_CLIENT_ID    = aws_cognito_user_pool_client.web.id
     # legacy: the ported ahara-infra rule. policies: app policies and
     # per-account MFA.
     ACCESS_MODE = "policies"
