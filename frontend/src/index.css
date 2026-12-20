@@ -146,9 +146,6 @@ footer {
   font-weight: 470;
   white-space: nowrap;
 }
-.brand strong {
-  font-weight: 760;
-}
 .brand img {
   margin-right: 0.24rem;
 }
@@ -431,8 +428,8 @@ a.button:hover {
     gap: 0.2rem;
   }
   .brand img {
-    width: 1.75rem;
-    height: 1.75rem;
+    width: 5.5rem;
+    height: auto;
   }
   .topbar-inner {
     gap: 0 0.5rem;

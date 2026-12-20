@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="-6 -6 1842 544" fill="#182c2b" role="img" aria-label="Ahara">
+  <title>Ahara</title>
+  <defs>
+    <linearGradient id="brass" gradientUnits="userSpaceOnUse" x1="148" y1="134" x2="214" y2="160" spreadMethod="pad">
+      <stop stop-color="#c67816"/>
+      <stop offset=".12" stop-color="#ffdc77"/>
+      <stop offset=".35" stop-color="#fff5cb"/>
+      <stop offset=".68" stop-color="#f5bb4d"/>
+      <stop offset=".9" stop-color="#b56a0a"/>
+      <stop offset="1" stop-color="#ffd875"/>
+    </linearGradient>
+    <linearGradient id="cap">
+      <stop stop-color="#d78a22"/>
+      <stop offset=".34" stop-color="#fff3bd"/>
+      <stop offset=".5" stop-color="#ffd46e"/>
+      <stop offset=".8" stop-color="#bf7519"/>
+      <stop offset="1" stop-color="#f5be4b"/>
+    </linearGradient>
+    <linearGradient id="coil" x2="0" y2="1">
+      <stop stop-color="#ffdb6e"/>
+      <stop offset=".27" stop-color="#fff2c2"/>
+      <stop offset=".58" stop-color="#f6b541"/>
+      <stop offset=".85" stop-color="#995113"/>
+      <stop offset="1" stop-color="#ffd886"/>
+    </linearGradient>
+    <radialGradient id="emerald" cx=".34" cy=".26" r=".76">
+      <stop stop-color="#eaffd8"/>
+      <stop offset=".24" stop-color="#41d195"/>
+      <stop offset=".7" stop-color="#008657"/>
+      <stop offset="1" stop-color="#00492d"/>
+    </radialGradient>
+    <radialGradient id="bearing" cx=".32" cy=".25" r=".8">
+      <stop stop-color="#fff9d6"/>
+      <stop offset=".35" stop-color="#ffe4a1"/>
+      <stop offset=".8" stop-color="#e9a63b"/>
+      <stop offset="1" stop-color="#b26a15"/>
+    </radialGradient>
+    <pattern id="engraving" width="94" height="7" patternUnits="userSpaceOnUse" patternTransform="translate(202 134) skewX(-21)">
+      <path fill="#692f06" d="M2 6Q37 -5 94 4Q41 -1 2 6Z"/>
+    </pattern>
+    <pattern id="chevrons" width="82" height="6" patternUnits="userSpaceOnUse" patternTransform="translate(303 0) skewY(22)">
+      <path fill="#692f06" d="M0 2Q40 -2 82 4Q42 1 0 4Z"/>
+    </pattern>
+    <path id="winding" fill="url(#coil)" stroke="#8c5011" stroke-width="2" d="M0 290C-14 290-14 348 0 348H11C-1 344-1 294 11 290Z"/>
+    <g id="magnet">
+      <ellipse cx="179" cy="319" rx="22" ry="52" fill="#60300b" stroke="#fbd169" stroke-width="4"/>
+      <path fill="url(#coil)" d="M179 291H234V347H179C163 347 163 291 179 291Z"/>
+      <use xlink:href="#winding" x="186"/>
+      <use xlink:href="#winding" x="199"/>
+      <use xlink:href="#winding" x="212"/>
+      <use xlink:href="#winding" x="225"/>
+      <ellipse cx="235" cy="319" rx="9" ry="27" fill="#673907" stroke="#ffda79" stroke-width="4"/>
+    </g>
+    <path id="lower-a" fill-rule="evenodd" d="M20 297C20 250 79 211 154 211C220 211 257 244 257 312V458C257 501 281 500 303 471L315 480C299 513 273 531 241 531C207 531 189 511 186 474C158 509 125 532 80 532C33 532 0 505 0 460C0 399 58 373 126 352L185 333V303C185 255 171 233 133 233C105 233 83 245 78 265C75 278 85 287 85 300C85 320 71 333 52 333C34 333 20 319 20 297ZM185 355L143 371C94 389 73 412 73 447C73 475 90 492 116 492C147 492 176 465 185 440Z"/>
+  </defs>
+  <!-- The suspended crown and paired coils form the A. -->
+  <g stroke="#925811" stroke-width="3" stroke-linejoin="round">
+    <path fill="url(#cap)" d="M222 111L303 1L384 111Q303 101 222 111Z"/>
+    <path id="facet" fill="url(#chevrons)" stroke="none" opacity=".75" d="M303 7L376 105Q342 99 303 99Z"/>
+    <use xlink:href="#facet" transform="translate(606 0) scale(-1 1)" opacity=".55"/>
+    <path fill="url(#brass)" transform="translate(58 0)" d="M-56 524V512Q-9 507 20 438L148 134H200L118 394Q80 506 158 512V524Z"/>
+    <path fill="url(#brass)" transform="translate(548 0) scale(-1 1)" d="M-38 524V512Q-1 502 22 439L149 134H203L123 391Q84 508 164 512V524Z"/>
+    <path fill="url(#coil)" d="M3 515Q105 506 216 515V524H3ZM384 515Q471 506 586 515V524H384Z"/>
+  </g>
+  <g fill="url(#engraving)" opacity=".56">
+    <path id="hatching" d="M210 138H254L172 394Q140 488 185 507H27Q56 496 82 438Z"/>
+    <use xlink:href="#hatching" transform="translate(606 0) scale(-1 1)"/>
+  </g>
+  <g fill="none" stroke="#876120" stroke-width="5">
+    <ellipse cx="303" cy="319" rx="120" ry="68"/>
+    <ellipse cx="303" cy="319" rx="100" ry="43"/>
+  </g>
+  <use xlink:href="#magnet"/>
+  <use xlink:href="#magnet" transform="translate(606 0) scale(-1 1)"/>
+  <path stroke="#8e611e" stroke-width="4" d="M235 319H371"/>
+  <circle cx="303" cy="319" r="32" fill="url(#emerald)" stroke="#62dfa4" stroke-width="3"/>
+  <!-- Custom hara with a brass ball terminal on the r. -->
+  <path d="M598 105Q651 91 715 62L708 277C735 237 770 211 817 211C879 211 910 250 910 311V459Q910 504 946 510V524H801V510Q838 504 838 461V321C838 274 819 251 784 251C746 251 711 289 711 329V461Q711 504 749 510V524H602V510Q639 504 639 459V177C639 138 634 123 598 120Z"/>
+  <use xlink:href="#lower-a" x="957"/>
+  <path d="M1264 243Q1314 234 1373 210L1366 291C1391 236 1422 211 1458 211C1489 211 1508 229 1508 254L1451 277C1446 266 1437 260 1426 260C1396 260 1373 310 1373 349V453Q1373 504 1428 510V524H1264V510Q1302 505 1302 461V306Q1302 261 1264 258Z"/>
+  <circle cx="1474" cy="257" r="36" fill="url(#bearing)"/>
+  <use xlink:href="#lower-a" x="1515"/>
+</svg>

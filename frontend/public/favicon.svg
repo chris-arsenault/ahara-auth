@@ -1,6 +1,20 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
   <title>Ahara</title>
-  <path fill="#2758dc" d="M1 35 16.6 5a3.8 3.8 0 0 1 6.8 0L39 35H28L20 18 12 35Z"/>
-  <path fill="#14b8ba" d="m1 35 10-19 5.6 10.7L12 35Z"/>
-  <path fill="#5992ff" d="M15.4 35 20 25.8 24.6 35Z"/>
+  <defs>
+    <linearGradient id="gold">
+      <stop stop-color="#e9a337"/>
+      <stop offset=".45" stop-color="#ffebaf"/>
+      <stop offset="1" stop-color="#e9a337"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="12" fill="#0a0a0f"/>
+  <g fill="url(#gold)">
+    <path d="M32 3L22 16H42Z"/>
+    <path id="leg" d="M21 20H29L18 49Q16 55 23 56V59H3V56Q7 55 9 50Z"/>
+    <use href="#leg" transform="translate(64 0) scale(-1 1)"/>
+    <path d="M18 34H24V42H18ZM40 34H46V42H40Z"/>
+  </g>
+  <ellipse cx="32" cy="38" rx="14" ry="9" fill="none" stroke="#ffe3a0" stroke-width="1.8"/>
+  <circle cx="32" cy="38" r="5.5" fill="#24c88a"/>
+  <circle cx="30.5" cy="36" r="1.5" fill="#caffdc"/>
 </svg>

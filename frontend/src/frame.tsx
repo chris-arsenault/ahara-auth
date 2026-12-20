@@ -20,8 +20,8 @@ export function AccountFrame({
       <header className="topbar">
         <div className="container topbar-inner">
           <div className="brand">
-            <img src="/favicon.svg" alt="" width="36" height="36" />
-            <strong>Ahara</strong> Account
+            <img src="/ahara.svg" alt="Ahara" width="116" height="34" />
+            Account
           </div>
           {navigation}
           {onSignOut && (
