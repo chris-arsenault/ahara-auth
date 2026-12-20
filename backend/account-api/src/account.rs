@@ -22,6 +22,8 @@ struct Account {
     mfa_required: bool,
     mfa_enrolled: bool,
     federated: bool,
+    email: Option<String>,
+    display_name: Option<String>,
 }
 
 async fn load(state: &State, headers: &HeaderMap) -> ApiResult<Account> {
@@ -38,6 +40,12 @@ async fn load(state: &State, headers: &HeaderMap) -> ApiResult<Account> {
         });
     let mfa_required = access::needs_mfa(&registry, &record.grants()) || operator;
     let status = state.user_status(&caller.username).await?;
+    let email = status.email.or_else(|| record.email.clone());
+    let display_name = record
+        .display_name
+        .clone()
+        .or(status.display_name)
+        .or_else(|| email.clone());
     Ok(Account {
         caller,
         operator,
@@ -46,6 +54,8 @@ async fn load(state: &State, headers: &HeaderMap) -> ApiResult<Account> {
         mfa_required,
         mfa_enrolled: status.mfa_enrolled,
         federated: status.federated,
+        email,
+        display_name,
     })
 }
 
@@ -64,6 +74,8 @@ async fn load_enrolled(state: &State, headers: &HeaderMap) -> ApiResult<Account>
 #[serde(rename_all = "camelCase")]
 pub struct Me {
     username: String,
+    email: Option<String>,
+    display_name: Option<String>,
     operator: bool,
     mfa_required: bool,
     mfa_enrolled: bool,
@@ -75,6 +87,8 @@ pub async fn me(Extract(state): Extract<Arc<State>>, headers: HeaderMap) -> ApiR
     Ok(Json(Me {
         operator: account.operator,
         username: account.caller.username,
+        email: account.email,
+        display_name: account.display_name,
         mfa_required: account.mfa_required,
         mfa_enrolled: account.mfa_enrolled,
         federated: account.federated,

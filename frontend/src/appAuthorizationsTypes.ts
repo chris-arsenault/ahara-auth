@@ -84,8 +84,30 @@ export function upsertRequestFromDraft(draft: Draft): UpsertAccountUserRequest {
   return request;
 }
 
-export function appSummary(user: AccountUser): string {
-  if (user.username === BREAK_GLASS_USERNAME) {
+export function userLabel(user: AccountUser): string {
+  return user.displayName || user.email || user.username;
+}
+
+export function userSubtitle(user: AccountUser): string | null {
+  const label = userLabel(user);
+  return user.email && user.email !== label ? user.email : null;
+}
+
+export function isProtectedUser(
+  user: AccountUser,
+  ownerUsername: string | null,
+): boolean {
+  return (
+    user.username === BREAK_GLASS_USERNAME ||
+    (ownerUsername !== null && user.username === ownerUsername)
+  );
+}
+
+export function appSummary(
+  user: AccountUser,
+  ownerUsername: string | null = null,
+): string {
+  if (isProtectedUser(user, ownerUsername)) {
     return "global override";
   }
   return (

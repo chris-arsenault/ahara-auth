@@ -153,11 +153,26 @@ pub fn key_to_item(key: &KeyRecord) -> Item {
     ])
 }
 
-/// Cognito-side status for an account: whether MFA is enrolled and whether it
-/// exists only as an unlinked external-provider user.
+/// Cognito-side status for an account: whether MFA is enrolled, whether it
+/// exists only as an unlinked external-provider user, and its profile fields.
 pub struct CognitoUserStatus {
     pub mfa_enrolled: bool,
     pub federated: bool,
+    pub email: Option<String>,
+    pub display_name: Option<String>,
+}
+
+fn cognito_attr(
+    attrs: &[aws_sdk_cognitoidentityprovider::types::AttributeType],
+    name: &str,
+) -> Option<String> {
+    attrs
+        .iter()
+        .find(|a| a.name() == name)
+        .and_then(|a| a.value())
+        .map(str::trim)
+        .filter(|v| !v.is_empty())
+        .map(str::to_owned)
 }
 
 impl State {
@@ -232,10 +247,47 @@ impl State {
             .send()
             .await
             .map_err(ApiError::internal)?;
+        let attrs = user.user_attributes();
         Ok(CognitoUserStatus {
             mfa_enrolled: !user.user_mfa_setting_list().is_empty(),
             federated: user.user_status() == Some(&UserStatusType::ExternalProvider),
+            email: cognito_attr(attrs, "email"),
+            display_name: cognito_attr(attrs, "name"),
         })
+    }
+
+    pub async fn list_cognito_users(&self) -> ApiResult<Vec<AccessRecord>> {
+        let mut users = Vec::new();
+        let mut pagination_token: Option<String> = None;
+        loop {
+            let mut req = self
+                .cognito
+                .list_users()
+                .user_pool_id(&self.config.user_pool_id);
+            if let Some(token) = pagination_token.as_deref() {
+                req = req.pagination_token(token);
+            }
+            let page = req.send().await.map_err(ApiError::internal)?;
+            for user in page.users() {
+                let Some(username) = user.username().map(str::to_owned) else {
+                    continue;
+                };
+                let attrs = user.attributes();
+                let email = cognito_attr(attrs, "email");
+                let display_name = cognito_attr(attrs, "name").or_else(|| email.clone());
+                users.push(AccessRecord {
+                    username,
+                    email,
+                    display_name,
+                    apps: HashMap::new(),
+                });
+            }
+            pagination_token = page.pagination_token().map(str::to_owned);
+            if pagination_token.is_none() {
+                break;
+            }
+        }
+        Ok(users)
     }
 
     pub async fn mfa_enrolled(&self, username: &str) -> ApiResult<bool> {

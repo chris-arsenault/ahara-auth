@@ -43,7 +43,7 @@ pub async fn list_users(
     headers: HeaderMap,
 ) -> ApiResult<Json<Vec<AccessRecord>>> {
     require_operator(&state, &headers).await?;
-    let mut users = Vec::new();
+    let mut stored = Vec::new();
     let mut pages = state
         .ddb
         .scan()
@@ -53,11 +53,58 @@ pub async fn list_users(
         .send();
     while let Some(item) = pages.next().await {
         if let Some(record) = access_from_item(&item.map_err(ApiError::internal)?) {
-            users.push(record);
+            stored.push(record);
         }
     }
-    users.sort_by(|a, b| a.username.cmp(&b.username));
-    Ok(Json(users))
+    let cognito_users = state.list_cognito_users().await?;
+    Ok(Json(merge_users(cognito_users, stored)))
+}
+
+/// Combines live Cognito pool users with stored DynamoDB grant records so
+/// every account in the pool is visible and editable by its canonical username
+/// (UUID on email-first pools). Legacy grant rows whose email matches a live
+/// Cognito user are folded onto that user rather than shown as duplicates.
+fn merge_users(cognito_users: Vec<AccessRecord>, stored: Vec<AccessRecord>) -> Vec<AccessRecord> {
+    let mut by_username: HashMap<String, AccessRecord> = stored
+        .into_iter()
+        .map(|record| (record.username.clone(), record))
+        .collect();
+    let mut email_to_key: HashMap<String, String> = by_username
+        .values()
+        .filter_map(|r| {
+            r.email
+                .as_ref()
+                .map(|e| (e.to_ascii_lowercase(), r.username.clone()))
+        })
+        .collect();
+
+    let mut merged = Vec::with_capacity(cognito_users.len() + by_username.len());
+    for mut user in cognito_users {
+        let grant_record = by_username.remove(&user.username).or_else(|| {
+            let email = user.email.as_ref()?.to_ascii_lowercase();
+            let legacy_key = email_to_key.remove(&email)?;
+            by_username.remove(&legacy_key)
+        });
+        if let Some(grants) = grant_record {
+            user.apps = grants.apps;
+            if grants.display_name.is_some() {
+                user.display_name = grants.display_name;
+            }
+            if user.email.is_none() {
+                user.email = grants.email;
+            }
+        }
+        merged.push(user);
+    }
+    merged.extend(by_username.into_values());
+    merged.sort_by_key(|u| {
+        u.display_name
+            .as_deref()
+            .or(u.email.as_deref())
+            .unwrap_or(&u.username)
+            .to_ascii_lowercase()
+    });
+    merged
 }
 
 /// Every registry app the operator may grant, granted to the caller or not.
@@ -80,12 +127,25 @@ pub async fn upsert_user(
     require_operator(&state, &headers).await?;
     let password = request.password.clone().and_then(optional_text);
     let mut record = record_from_request(&username, request)?;
+    let requested = record.username.clone();
     let canonical = ensure_cognito_user(&state, &record, password.as_deref()).await?;
     if record.email.is_none() && record.username.contains('@') {
         record.email = Some(record.username.clone());
     }
-    record.username = canonical;
+    record.username = canonical.clone();
     state.put_access(&record).await?;
+    if canonical != requested {
+        let _ = state
+            .ddb
+            .delete_item()
+            .table_name(&state.config.access_table)
+            .key(
+                "username",
+                aws_sdk_dynamodb::types::AttributeValue::S(requested),
+            )
+            .send()
+            .await;
+    }
     Ok(Json(record))
 }
 
@@ -127,41 +187,53 @@ pub async fn delete_user(
     }
 }
 
+async fn find_cognito_user(state: &State, lookup: &str) -> ApiResult<Option<String>> {
+    let pool = &state.config.user_pool_id;
+    match state
+        .cognito
+        .admin_get_user()
+        .user_pool_id(pool)
+        .username(lookup)
+        .send()
+        .await
+    {
+        Ok(found) => Ok(Some(found.username().to_owned())),
+        Err(err)
+            if err
+                .as_service_error()
+                .is_some_and(|e| e.is_user_not_found_exception()) =>
+        {
+            Ok(None)
+        }
+        Err(err) => Err(ApiError::internal(err)),
+    }
+}
+
 async fn ensure_cognito_user(
     state: &State,
     record: &AccessRecord,
     password: Option<&str>,
 ) -> ApiResult<String> {
     let pool = &state.config.user_pool_id;
-    let existing = state
-        .cognito
-        .admin_get_user()
-        .user_pool_id(pool)
-        .username(&record.username)
-        .send()
-        .await;
-    match existing {
-        Ok(found) => {
-            let canonical = found.username().to_owned();
-            state
-                .cognito
-                .admin_enable_user()
-                .user_pool_id(pool)
-                .username(&canonical)
-                .send()
-                .await
-                .map_err(ApiError::internal)?;
-            Ok(canonical)
-        }
-        Err(err)
-            if err
-                .as_service_error()
-                .is_some_and(|e| e.is_user_not_found_exception()) =>
-        {
-            create_cognito_user(state, record, password).await
-        }
-        Err(err) => Err(ApiError::internal(err)),
+    let found = match find_cognito_user(state, &record.username).await? {
+        Some(username) => Some(username),
+        None => match record.email.as_deref() {
+            Some(email) if email != record.username => find_cognito_user(state, email).await?,
+            _ => None,
+        },
+    };
+    if let Some(canonical) = found {
+        state
+            .cognito
+            .admin_enable_user()
+            .user_pool_id(pool)
+            .username(&canonical)
+            .send()
+            .await
+            .map_err(ApiError::internal)?;
+        return Ok(canonical);
     }
+    create_cognito_user(state, record, password).await
 }
 
 async fn create_cognito_user(
@@ -178,11 +250,12 @@ async fn create_cognito_user(
             .contains('@')
             .then_some(record.username.as_str())
     });
+    let login_name = email.unwrap_or(&record.username);
     let mut create = state
         .cognito
         .admin_create_user()
         .user_pool_id(pool)
-        .username(&record.username)
+        .username(login_name)
         .message_action(MessageActionType::Suppress);
     if let Some(email) = email {
         create = create
@@ -197,7 +270,7 @@ async fn create_cognito_user(
         .user()
         .and_then(|u| u.username())
         .map(str::to_owned)
-        .unwrap_or_else(|| record.username.clone());
+        .unwrap_or_else(|| login_name.to_owned());
     state
         .cognito
         .admin_set_user_password()
@@ -297,5 +370,38 @@ mod tests {
         assert!(record_from_request("user", request(&[("sulion", " ")])).is_err());
         assert!(record_from_request(" ", request(&[])).is_err());
         assert!(record_from_request("a\"b", request(&[])).is_err());
+    }
+
+    #[test]
+    fn merge_users_folds_legacy_email_grants_onto_live_cognito_user() {
+        let cognito = vec![
+            AccessRecord {
+                username: "04482438-uuid".into(),
+                email: Some("chris@chris-arsenault.net".into()),
+                display_name: Some("chris".into()),
+                apps: HashMap::new(),
+            },
+            AccessRecord {
+                username: "9999-uuid".into(),
+                email: Some("alex@example.com".into()),
+                display_name: Some("Alex".into()),
+                apps: HashMap::new(),
+            },
+        ];
+        let stored = vec![AccessRecord {
+            username: "chris".into(),
+            email: Some("chris@chris-arsenault.net".into()),
+            display_name: Some("Chris".into()),
+            apps: HashMap::from([("sulion".into(), "admin".into())]),
+        }];
+        let merged = merge_users(cognito, stored);
+        assert_eq!(merged.len(), 2);
+        assert_eq!(merged[0].username, "9999-uuid");
+        assert_eq!(merged[1].username, "04482438-uuid");
+        assert_eq!(merged[1].display_name.as_deref(), Some("Chris"));
+        assert_eq!(
+            merged[1].apps,
+            HashMap::from([("sulion".into(), "admin".into())])
+        );
     }
 }

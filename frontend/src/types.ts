@@ -2,6 +2,8 @@
 
 export type Me = {
   username: string;
+  email: string | null;
+  displayName: string | null;
   operator: boolean;
   mfaRequired: boolean;
   mfaEnrolled: boolean;

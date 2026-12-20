@@ -65,6 +65,13 @@ function enrollmentRequired(me: Me | null, forced: boolean) {
   return me !== null && (forced || mfaSetupRequired(me));
 }
 
+function profileLabel(me: Me | null): string {
+  if (!me) {
+    return "";
+  }
+  return me.displayName ?? me.email ?? me.username;
+}
+
 export function AccountApp({
   api,
   cognito,
@@ -103,7 +110,7 @@ export function AccountApp({
   const gated = enrollmentRequired(me, mfaForced);
   return (
     <AccountFrame
-      username={me?.username ?? ""}
+      username={profileLabel(me)}
       onSignOut={onSignOut}
       navigation={
         me &&
@@ -175,7 +182,7 @@ function AccountContent({
         >
           <MfaSetupView
             mfa={cognito}
-            username={me.username}
+            username={me.email ?? me.username}
             enrolled={false}
             onEnrolled={onEnrolled}
           />
@@ -187,7 +194,9 @@ function AccountContent({
   if (tab === "apps") return <AppsView api={api} />;
   if (tab === "keys") return <KeysView api={api} />;
   if (tab === "accounts" && me.operator)
-    return <AppAuthorizationsView apiClient={api} />;
+    return (
+      <AppAuthorizationsView apiClient={api} ownerUsername={me.username} />
+    );
   return (
     <SecuritySection
       me={me}
@@ -235,6 +244,8 @@ function SecuritySection({
             <PasskeySetup
               onAddPasskey={onAddPasskey}
               finishSetup={cognito.finishPasskeySetup}
+              listPasskeys={cognito.listPasskeys}
+              deletePasskey={cognito.deletePasskey}
               initialResult={passkeyResult}
             />
             <Panel
@@ -244,7 +255,7 @@ function SecuritySection({
             >
               <MfaSetupView
                 mfa={cognito}
-                username={me.username}
+                username={me.email ?? me.username}
                 enrolled={me.mfaEnrolled}
                 onEnrolled={onEnrolled}
               />

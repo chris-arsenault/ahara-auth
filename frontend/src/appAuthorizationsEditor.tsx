@@ -8,15 +8,15 @@ import {
 } from "./appAuthorizationsTypes";
 
 // On phones the editor follows the user list, potentially below the fold.
-function EditorHeading({ username }: { username: string | null }) {
+function EditorHeading({ label }: { label: string | null }) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     heading.current?.focus();
-  }, [username]);
+  }, [label]);
 
   return (
     <h2 tabIndex={-1} ref={heading}>
-      {username === null ? "Add user" : `Edit ${username}`}
+      {label === null ? "Add user" : `Edit ${label}`}
     </h2>
   );
 }
@@ -36,26 +36,26 @@ export function AuthorizationEditor({
   onCancel: () => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
 }) {
-  function patch(field: "username" | "email" | "displayName" | "password") {
+  function patch(field: "email" | "displayName" | "password") {
     return (event: FormEvent<HTMLInputElement>) =>
       setDraft({ ...draft, [field]: event.currentTarget.value });
   }
 
+  const label = draft.isNew
+    ? null
+    : draft.displayName || draft.email || draft.username;
+
   return (
     <form className="form admin-column" onSubmit={onSubmit}>
-      <EditorHeading username={draft.isNew ? null : draft.username} />
-      <label className="field">
-        <span>Username</span>
-        <input
-          required
-          disabled={!draft.isNew}
-          value={draft.username}
-          onChange={patch("username")}
-        />
-      </label>
+      <EditorHeading label={label} />
       <label className="field">
         <span>Email</span>
-        <input type="email" value={draft.email} onChange={patch("email")} />
+        <input
+          type="email"
+          required={draft.isNew}
+          value={draft.email}
+          onChange={patch("email")}
+        />
       </label>
       <label className="field">
         <span>Display name</span>
@@ -63,8 +63,9 @@ export function AuthorizationEditor({
       </label>
       {draft.isNew ? (
         <label className="field">
-          <span>Initial password (optional)</span>
+          <span>Initial password</span>
           <input
+            required
             minLength={8}
             type="password"
             autoComplete="new-password"

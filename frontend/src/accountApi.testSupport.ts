@@ -4,7 +4,9 @@ import type { CognitoUserApi } from "./cognitoUser";
 import type { AppEntry, Me } from "./types";
 
 export const regularMe: Me = {
-  username: "dana",
+  username: "04482438-6011-709d-dana",
+  email: "dana@example.org",
+  displayName: "Dana",
   operator: false,
   mfaRequired: false,
   mfaEnrolled: false,
@@ -92,6 +94,8 @@ export function fakeCognitoUser(
     verifySoftwareToken: vi.fn(async () => undefined),
     preferSoftwareToken: vi.fn(async () => undefined),
     finishPasskeySetup: vi.fn(async () => true),
+    listPasskeys: vi.fn(async () => []),
+    deletePasskey: vi.fn(async () => undefined),
     ...overrides,
   };
 }

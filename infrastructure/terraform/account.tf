@@ -75,6 +75,7 @@ data "aws_iam_policy_document" "account_api" {
   }
   statement {
     actions = [
+      "cognito-idp:ListUsers",
       "cognito-idp:AdminGetUser",
       "cognito-idp:AdminCreateUser",
       "cognito-idp:AdminSetUserPassword",

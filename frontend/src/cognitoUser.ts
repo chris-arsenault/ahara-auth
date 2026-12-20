@@ -14,6 +14,12 @@ export type EmailApi = {
 
 export type CognitoUserApi = MfaApi & EmailApi;
 
+export type PasskeyCredential = {
+  credentialId: string;
+  friendlyName: string;
+  createdAt: number | null;
+};
+
 export type MfaApi = {
   /** Starts enrollment and returns the TOTP secret. */
   associateSoftwareToken: () => Promise<string>;
@@ -23,6 +29,10 @@ export type MfaApi = {
   preferSoftwareToken: () => Promise<void>;
   /** Confirms a passkey exists and enables its use alongside authenticator MFA. */
   finishPasskeySetup: () => Promise<boolean>;
+  /** Lists passkeys registered on the signed-in account. */
+  listPasskeys: () => Promise<PasskeyCredential[]>;
+  /** Removes a registered passkey by credential ID. */
+  deletePasskey: (credentialId: string) => Promise<void>;
 };
 
 export type CognitoUserDeps = {
@@ -91,6 +101,36 @@ export class CognitoUserClient implements CognitoUserApi {
   preferSoftwareToken = async () => {
     await this.call("SetUserMFAPreference", {
       SoftwareTokenMfaSettings: { Enabled: true, PreferredMfa: true },
+    });
+  };
+
+  listPasskeys = async (): Promise<PasskeyCredential[]> => {
+    const { Credentials = [] } = await this.call<
+      Partial<{
+        Credentials: Partial<{
+          CredentialId: string;
+          FriendlyCredentialName: string;
+          CreatedAt: number;
+        }>[];
+      }>
+    >("ListWebAuthnCredentials", { MaxResults: 20 });
+    return Credentials.flatMap((cred) =>
+      cred.CredentialId
+        ? [
+            {
+              credentialId: cred.CredentialId,
+              friendlyName: cred.FriendlyCredentialName || "Passkey",
+              createdAt:
+                typeof cred.CreatedAt === "number" ? cred.CreatedAt : null,
+            },
+          ]
+        : [],
+    );
+  };
+
+  deletePasskey = async (credentialId: string) => {
+    await this.call("DeleteWebAuthnCredential", {
+      CredentialId: credentialId,
     });
   };
 

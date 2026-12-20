@@ -5,10 +5,12 @@ import { AuthorizationEditor } from "./appAuthorizationsEditor";
 import {
   appSummary,
   blankDraft,
-  BREAK_GLASS_USERNAME,
   buildCatalog,
   draftFromUser,
+  isProtectedUser,
   upsertRequestFromDraft,
+  userLabel,
+  userSubtitle,
   type AppAuthorizationsApi,
   type CatalogApp,
   type Draft,
@@ -59,10 +61,8 @@ function useAccountsAdmin(apiClient: AppAuthorizationsApi) {
       return;
     }
     await runAction(async () => {
-      await apiClient.upsertUser(
-        draft.username.trim(),
-        upsertRequestFromDraft(draft),
-      );
+      const target = (draft.isNew ? draft.email : draft.username).trim();
+      await apiClient.upsertUser(target, upsertRequestFromDraft(draft));
       setEditing(null);
     });
   }
@@ -83,8 +83,10 @@ function useAccountsAdmin(apiClient: AppAuthorizationsApi) {
 /** Operator administration of accounts and their app grants. */
 export function AppAuthorizationsView({
   apiClient,
+  ownerUsername,
 }: {
   apiClient: AppAuthorizationsApi;
+  ownerUsername: string | null;
 }) {
   const admin = useAccountsAdmin(apiClient);
   const { state, editing, action } = admin;
@@ -106,6 +108,7 @@ export function AppAuthorizationsView({
           <div className="admin-grid">
             <UserList
               users={state.value.users}
+              ownerUsername={ownerUsername}
               busy={action.busy}
               onAdd={admin.startAdd}
               onEdit={admin.startEdit}
@@ -132,12 +135,14 @@ export function AppAuthorizationsView({
 
 function UserList({
   users,
+  ownerUsername,
   busy,
   onAdd,
   onEdit,
   onDelete,
 }: {
   users: AccountUser[];
+  ownerUsername: string | null;
   busy: boolean;
   onAdd: () => void;
   onEdit: (user: AccountUser) => void;
@@ -153,35 +158,39 @@ function UserList({
         </button>
       </div>
       <ul className="item-list">
-        {users.map((user) => (
-          <li key={user.username} className="item-row">
-            <div className="item-main">
-              <strong>{user.username}</strong>
-              <span className="item-meta">
-                {[user.displayName, user.email].filter(Boolean).join(" · ")}
-              </span>
-              <small className="item-meta">{appSummary(user)}</small>
-            </div>
-            <div className="admin-actions">
-              <button
-                className="button button-quiet"
-                type="button"
-                aria-label={`Edit ${user.username}`}
-                onClick={() => onEdit(user)}
-              >
-                Edit
-              </button>
-              <ConfirmButton
-                label="Delete"
-                confirmLabel="Confirm delete"
-                subject={user.username}
-                value={user.username}
-                disabled={busy || user.username === BREAK_GLASS_USERNAME}
-                onConfirm={onDelete}
-              />
-            </div>
-          </li>
-        ))}
+        {users.map((user) => {
+          const label = userLabel(user);
+          const subtitle = userSubtitle(user);
+          return (
+            <li key={user.username} className="item-row">
+              <div className="item-main">
+                <strong>{label}</strong>
+                {subtitle && <span className="item-meta">{subtitle}</span>}
+                <small className="item-meta">
+                  {appSummary(user, ownerUsername)}
+                </small>
+              </div>
+              <div className="admin-actions">
+                <button
+                  className="button button-quiet"
+                  type="button"
+                  aria-label={`Edit ${label}`}
+                  onClick={() => onEdit(user)}
+                >
+                  Edit
+                </button>
+                <ConfirmButton
+                  label="Delete"
+                  confirmLabel="Confirm delete"
+                  subject={label}
+                  value={user.username}
+                  disabled={busy || isProtectedUser(user, ownerUsername)}
+                  onConfirm={onDelete}
+                />
+              </div>
+            </li>
+          );
+        })}
       </ul>
     </section>
   );

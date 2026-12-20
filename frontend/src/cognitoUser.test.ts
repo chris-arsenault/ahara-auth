@@ -56,6 +56,43 @@ describe("Cognito passkey setup", () => {
     await expect(cognito.finishPasskeySetup()).resolves.toBe(false);
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
+
+  it("lists and deletes registered passkeys", async () => {
+    const { cognito, fetchImpl } = setup([
+      {
+        Credentials: [
+          {
+            CredentialId: "cred-abc",
+            FriendlyCredentialName: "1Password",
+            CreatedAt: 1700000000,
+          },
+        ],
+      },
+      {},
+    ]);
+    await expect(cognito.listPasskeys()).resolves.toEqual([
+      {
+        credentialId: "cred-abc",
+        friendlyName: "1Password",
+        createdAt: 1700000000,
+      },
+    ]);
+    await cognito.deletePasskey("cred-abc");
+    expect(fetchImpl).toHaveBeenNthCalledWith(
+      2,
+      "https://cognito-idp.us-east-1.amazonaws.com/",
+      expect.objectContaining({
+        headers: expect.objectContaining({
+          "X-Amz-Target":
+            "AWSCognitoIdentityProviderService.DeleteWebAuthnCredential",
+        }),
+        body: JSON.stringify({
+          AccessToken: "account-access-token",
+          CredentialId: "cred-abc",
+        }),
+      }),
+    );
+  });
 });
 
 describe("signed-in email enrollment", () => {

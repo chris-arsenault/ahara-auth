@@ -239,3 +239,41 @@ it("shows external sign-in info in Security for federated-only accounts", async 
   ).not.toBeInTheDocument();
   expect(cognito.getEmail).not.toHaveBeenCalled();
 });
+
+it("displays the account display name in the top bar and lists registered passkeys", async () => {
+  const user = userEvent.setup();
+  const cognito = fakeCognitoUser({
+    listPasskeys: vi.fn(async () => [
+      {
+        credentialId: "cred-1",
+        friendlyName: "1Password",
+        createdAt: 1_766_188_800,
+      },
+    ]),
+  });
+  render(
+    <AccountApp
+      api={fakeAccountApi()}
+      cognito={cognito}
+      onSignOut={vi.fn()}
+      onAddPasskey={vi.fn()}
+      passkeyResult="idle"
+    />,
+  );
+  expect(await screen.findByText("Dana")).toBeInTheDocument();
+  expect(
+    screen.queryByText("04482438-6011-709d-dana"),
+  ).not.toBeInTheDocument();
+
+  await user.click(screen.getByRole("button", { name: "Security" }));
+  expect(
+    await screen.findByText("1 passkey registered on this account."),
+  ).toBeInTheDocument();
+  expect(screen.getByText("1Password")).toBeInTheDocument();
+
+  await user.click(screen.getByRole("button", { name: "Remove 1Password" }));
+  await user.click(
+    screen.getByRole("button", { name: "Confirm remove 1Password" }),
+  );
+  expect(cognito.deletePasskey).toHaveBeenCalledWith("cred-1");
+});
