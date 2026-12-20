@@ -108,7 +108,7 @@ module "account_api" {
       reserved_concurrent_executions = 10
       routes = [
         { priority = 360, paths = ["/health", "/.well-known/*", "/oauth/*"], methods = ["GET"], authenticated = false },
-        { priority = 361, paths = ["/token", "/oauth/token", "/oauth/revoke", "/oauth/github/*"], methods = ["POST"], authenticated = false },
+        { priority = 361, paths = ["/token", "/oauth/*"], methods = ["POST"], authenticated = false },
         { priority = 362, paths = ["/*"], authenticated = true },
       ]
     }
