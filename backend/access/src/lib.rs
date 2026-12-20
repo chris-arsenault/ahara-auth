@@ -8,10 +8,6 @@
 use serde::Deserialize;
 use std::collections::{HashMap, HashSet};
 
-/// The owner's username. Every check passes for it before any lookup, so the
-/// owner can sign in even when access data or the registry is wrong.
-pub const BREAK_GLASS_USERNAME: &str = "chris";
-
 /// Access-token claim listing the apps an account may use. Product ALB rules
 /// check it with the `string-array` format (matches when the claim contains
 /// the product's app key).
@@ -138,22 +134,6 @@ pub struct Admitted<'a> {
     pub app_key: &'a str,
     /// The account must have MFA enrolled before the token is issued.
     pub needs_mfa: bool,
-}
-
-/// Original rule: the client must be known and the account must hold a grant
-/// for its app. `grants` is `None` when the account has no access record.
-pub fn legacy<'a>(
-    client_id: &str,
-    client_map: &'a ClientMap,
-    grants: Option<&Grants>,
-) -> Result<&'a str, Denial> {
-    let app_key = client_map
-        .get(client_id)
-        .ok_or_else(|| Denial::UnknownClient(client_id.to_string()))?;
-    match grants {
-        Some(grants) if grants.contains(app_key) => Ok(app_key),
-        _ => Err(Denial::NoGrant),
-    }
 }
 
 /// Policy rule: the client must be known; apps other than open ones need a

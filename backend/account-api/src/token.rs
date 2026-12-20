@@ -118,10 +118,8 @@ fn app_roles_for_key(
 }
 
 fn is_platform_owner(key: &KeyRecord, owner_subject: Option<&str>) -> bool {
-    key.owner_username == access::BREAK_GLASS_USERNAME
-        || owner_subject.is_some_and(|sub| {
-            !sub.is_empty() && (key.owner_sub == sub || key.owner_username == sub)
-        })
+    owner_subject
+        .is_some_and(|sub| !sub.is_empty() && (key.owner_sub == sub || key.owner_username == sub))
 }
 
 /// Re-checks the owner's access on every exchange, so a revoked grant or a

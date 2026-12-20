@@ -3,10 +3,9 @@
 mod signup;
 mod store;
 
-use access::{AppRoles, Denial, Grants, APPS_CLAIM, BREAK_GLASS_USERNAME, ROLES_CLAIM};
+use access::{AppRoles, Denial, Grants, APPS_CLAIM, ROLES_CLAIM};
 use lambda_runtime::{service_fn, Error, LambdaEvent};
 use serde::Deserialize;
-use std::env;
 use tracing::{info, warn};
 
 #[derive(Deserialize)]
@@ -48,10 +47,8 @@ impl CognitoEvent {
 }
 
 fn is_owner(event: &CognitoEvent, owner_subject: Option<&str>) -> bool {
-    event.user_name == BREAK_GLASS_USERNAME
-        || owner_subject.is_some_and(|sub| {
-            !sub.is_empty() && (event.user_name == sub || event.sub() == Some(sub))
-        })
+    owner_subject
+        .is_some_and(|sub| !sub.is_empty() && (event.user_name == sub || event.sub() == Some(sub)))
 }
 
 /// Adds `ahara_apps` (and `ahara_roles` when non-empty) to a V2
@@ -80,24 +77,6 @@ struct CallerContext {
     client_id: String,
 }
 
-/// Which access rule the trigger applies. `legacy` is the rule ported from
-/// ahara-infra; `policies` adds app policies and per-account MFA.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Mode {
-    Legacy,
-    Policies,
-}
-
-impl Mode {
-    fn from_env() -> Result<Self, Error> {
-        match env::var("ACCESS_MODE").as_deref() {
-            Err(_) | Ok("legacy") => Ok(Mode::Legacy),
-            Ok("policies") => Ok(Mode::Policies),
-            Ok(other) => Err(format!("Unsupported ACCESS_MODE: {other}").into()),
-        }
-    }
-}
-
 async fn handler(event: LambdaEvent<serde_json::Value>) -> Result<serde_json::Value, Error> {
     let (payload, _ctx) = event.into_parts();
 
@@ -116,36 +95,24 @@ async fn handler(event: LambdaEvent<serde_json::Value>) -> Result<serde_json::Va
 
     info!(username, client_id, "Application entitlement check");
 
-    let owner_subject = if username == BREAK_GLASS_USERNAME {
-        None
-    } else {
-        store::owner_subject(store::clients().await).await
-    };
+    let owner_subject = store::owner_subject(store::clients().await).await;
     if is_owner(&cognito, owner_subject.as_deref()) {
         info!(username, "Seeded admin access granted");
         return Ok(owner_payload(&cognito, payload).await);
     }
 
-    match Mode::from_env()? {
-        Mode::Legacy => {
-            check_legacy(&cognito).await?;
-            Ok(payload)
-        }
-        Mode::Policies => {
-            let (apps, roles) = check_policies(&cognito).await?;
-            Ok(if cognito.takes_access_claims() {
-                with_claims(payload, apps, roles)
-            } else {
-                payload
-            })
-        }
-    }
+    let (apps, roles) = check_policies(&cognito).await?;
+    Ok(if cognito.takes_access_claims() {
+        with_claims(payload, apps, roles)
+    } else {
+        payload
+    })
 }
 
-/// The owner signs in even when the mode or a lookup is broken; only the apps
-/// and roles claims depend on them.
+/// The owner signs in even when a lookup is broken; only the apps and roles
+/// claims depend on them.
 async fn owner_payload(event: &CognitoEvent, payload: serde_json::Value) -> serde_json::Value {
-    if Mode::from_env().ok() != Some(Mode::Policies) || !event.takes_access_claims() {
+    if !event.takes_access_claims() {
         return payload;
     }
     match owner_claims(event).await {
@@ -171,18 +138,6 @@ async fn owner_claims(event: &CognitoEvent) -> Result<(Vec<String>, Vec<String>)
         access::allowed_apps(&registry, &grants),
         access::owner_roles(&registry, &explicit),
     ))
-}
-
-async fn check_legacy(event: &CognitoEvent) -> Result<(), Error> {
-    let clients = store::clients().await;
-    let client_map = store::client_map(clients).await?;
-    let roles = store::app_roles(clients, &event.user_name)
-        .await?
-        .ok_or(Denial::NoGrant)?;
-    let grants: Grants = roles.keys().cloned().collect();
-    let app_key = access::legacy(&event.caller_context.client_id, &client_map, Some(&grants))?;
-    info!(username = event.user_name, app = app_key, "Access granted");
-    Ok(())
 }
 
 /// Applies app policies and per-account MFA; returns the apps and roles claims
@@ -252,18 +207,6 @@ mod tests {
     }
 
     #[test]
-    fn mode_defaults_to_legacy_and_rejects_unknown_values() {
-        // Single test: the cases share one process environment.
-        env::remove_var("ACCESS_MODE");
-        assert_eq!(Mode::from_env().unwrap(), Mode::Legacy);
-        env::set_var("ACCESS_MODE", "policies");
-        assert_eq!(Mode::from_env().unwrap(), Mode::Policies);
-        env::set_var("ACCESS_MODE", "open");
-        assert!(Mode::from_env().is_err());
-        env::remove_var("ACCESS_MODE");
-    }
-
-    #[test]
     fn only_v2_token_events_take_the_apps_claim() {
         let event = |version: &str, source: &str| -> CognitoEvent {
             serde_json::from_value(serde_json::json!({
@@ -305,19 +248,8 @@ mod tests {
         assert!(claims.get("ahara_roles").is_none());
     }
 
-    #[tokio::test]
-    async fn owner_event_is_returned_unchanged_without_lookups() {
-        let payload = serde_json::json!({
-            "triggerSource":"PreAuthentication_Authentication",
-            "callerContext":{"clientId":"unknown-client"},
-            "userName":"chris", "request":{"userAttributes":{}}, "response":{}
-        });
-        let event = LambdaEvent::new(payload.clone(), lambda_runtime::Context::default());
-        assert_eq!(handler(event).await.unwrap(), payload);
-    }
-
     #[test]
-    fn owner_matches_break_glass_username_or_owner_subject() {
+    fn owner_matches_published_owner_subject() {
         let uuid_event: CognitoEvent = serde_json::from_value(serde_json::json!({
             "callerContext": {"clientId": "c"},
             "userName": "11111111-2222-3333-4444-555555555555",
@@ -330,5 +262,16 @@ mod tests {
         ));
         assert!(!is_owner(&uuid_event, Some("other-sub")));
         assert!(!is_owner(&uuid_event, None));
+
+        let legacy_name_event: CognitoEvent = serde_json::from_value(serde_json::json!({
+            "callerContext": {"clientId": "c"},
+            "userName": "chris",
+            "request": {"userAttributes": {"sub": "other-sub"}}
+        }))
+        .unwrap();
+        assert!(!is_owner(
+            &legacy_name_event,
+            Some("11111111-2222-3333-4444-555555555555")
+        ));
     }
 }

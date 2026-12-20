@@ -6,9 +6,6 @@ export type AppAuthorizationsApi = Pick<
   "listUsers" | "upsertUser" | "deleteUser" | "listAppCatalog"
 >;
 
-/** The break-glass account: always admitted, never deleted from here. */
-export const BREAK_GLASS_USERNAME = "chris";
-
 export const ROLES = ["admin", "readonly", "member"];
 export const DEFAULT_ROLE = "admin";
 
@@ -97,10 +94,7 @@ export function isProtectedUser(
   user: AccountUser,
   ownerUsername: string | null,
 ): boolean {
-  return (
-    user.username === BREAK_GLASS_USERNAME ||
-    (ownerUsername !== null && user.username === ownerUsername)
-  );
+  return ownerUsername !== null && user.username === ownerUsername;
 }
 
 export function appSummary(

@@ -10,9 +10,9 @@ Cognito pool.
 - `backend/access/`: app access decisions (policies, grants, per-account MFA),
   shared by the trigger and the token endpoint.
 - `backend/pool-trigger/`: the Cognito pre-signup, pre-authentication and
-  pre-token-generation trigger, function `ahara-auth-pool-trigger`.
-  `ACCESS_MODE` selects `legacy` (the rule ported from `ahara-infra`) or
-  `policies`.
+  pre-token-generation trigger, function `ahara-auth-pool-trigger`. Enforces
+  app policies and per-account MFA, injects `ahara_apps` and `ahara_roles`, and
+  auto-links verified-email federated sign-ins.
 - `backend/keys/`: API key format and hashing, and the JWTs keys are exchanged
   for.
 - `backend/account-api/`: `api.account.ahara.io`. It serves the account's apps,

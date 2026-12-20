@@ -3,11 +3,8 @@
 #
 # Invokes the deployed trigger with Cognito-shaped events and requires:
 #   - the owner's V1 authentication and token events return unchanged;
-#   - a username-only signup through Account confirms no email or phone;
-#   - a user without a grant and an unknown client are refused;
-#   - each result matches the reference function, when one is given: the same
-#     payload when admitted, a refusal when refused (messages differ by mode);
-#   - in policies mode, a V2 token event for the owner gets the ahara_apps claim;
+#   - the owner's V2 token event receives ahara_apps and ahara_roles;
+#   - a user without a grant on a restricted client and an unknown client are refused;
 #   - Cognito may invoke the function from the shared pool.
 #
 # Usage: smoke-pool-trigger.sh <function-name> [reference-function-name]
@@ -22,19 +19,21 @@ trap 'rm -rf "${work}"' EXIT
 failed=0
 
 pool_arn="$(aws ssm get-parameter --region "${region}" --name /ahara/cognito/user-pool-arn --query Parameter.Value --output text)"
+owner_sub="$(aws ssm get-parameter --region "${region}" --name /ahara/cognito/owner-subject --query Parameter.Value --output text)"
+web_client_id="$(aws ssm get-parameter --region "${region}" --name /ahara-auth/web-client-id --query Parameter.Value --output text)"
 client_map="$(aws ssm get-parameter --region "${region}" --name /ahara/auth-trigger/client-map --query Parameter.Value --output text)"
-client_id="$(jq -r 'to_entries | map(select(.value == "sulion")) | .[0].key // empty' <<<"${client_map}")"
-if [ -z "${client_id}" ]; then
-  echo "FAIL: client map has no sulion client"
+restricted_client_id="$(jq -r 'to_entries | map(select(.value == "grafana" or .value == "harbor")) | .[0].key // empty' <<<"${client_map}")"
+if [ -z "${restricted_client_id}" ]; then
+  echo "FAIL: client map has no restricted client (grafana or harbor)"
   exit 1
 fi
 
 event() {
-  jq -n --arg source "$1" --arg user "$2" --arg client "$3" --arg pool "${pool_arn##*/}" '{
+  jq -n --arg source "$1" --arg user "$2" --arg sub "$3" --arg client "$4" --arg pool "${pool_arn##*/}" '{
     version: "1", triggerSource: $source, region: "us-east-1", userPoolId: $pool,
     userName: $user,
     callerContext: {awsSdkVersion: "aws-sdk-unknown-unknown", clientId: $client},
-    request: {userAttributes: {sub: "00000000-0000-0000-0000-000000000000"}},
+    request: {userAttributes: {sub: $sub}},
     response: {}
   }'
 }
@@ -52,9 +51,9 @@ invoke() {
 }
 
 check() {
-  local label="$1" expect="$2" source="$3" user="$4" client="$5" file result want
+  local label="$1" expect="$2" source="$3" user="$4" sub="$5" client="$6" file result want
   file="${work}/event.json"
-  event "${source}" "${user}" "${client}" >"${file}"
+  event "${source}" "${user}" "${sub}" "${client}" >"${file}"
   result="$(invoke "${fn}" "${file}")"
   case "${expect}" in
     echo) want="ok $(jq -cS . "${file}")"; [ "${result}" = "${want}" ] || { echo "FAIL ${label}: ${result}"; failed=1; return; } ;;
@@ -75,38 +74,22 @@ check() {
 for source in PreAuthentication_Authentication TokenGeneration_Authentication \
   TokenGeneration_HostedAuth TokenGeneration_NewPasswordChallenge \
   TokenGeneration_AuthenticateDevice TokenGeneration_RefreshTokens; do
-  check "owner ${source}" echo "${source}" chris "${client_id}"
+  check "owner ${source}" echo "${source}" "${owner_sub}" "${owner_sub}" "${web_client_id}"
 done
-check "no grant" deny PreAuthentication_Authentication ahara-auth-smoke-no-grant "${client_id}"
-check "no grant refresh" deny TokenGeneration_RefreshTokens ahara-auth-smoke-no-grant "${client_id}"
-check "unknown client" deny PreAuthentication_Authentication ahara-auth-smoke-no-grant ahara-auth-smoke-unknown-client
+check "no grant" deny PreAuthentication_Authentication ahara-auth-smoke-no-grant "00000000-0000-0000-0000-000000000000" "${restricted_client_id}"
+check "no grant refresh" deny TokenGeneration_RefreshTokens ahara-auth-smoke-no-grant "00000000-0000-0000-0000-000000000000" "${restricted_client_id}"
+check "unknown client" deny PreAuthentication_Authentication ahara-auth-smoke-no-grant "00000000-0000-0000-0000-000000000000" ahara-auth-smoke-unknown-client
 
-mode="$(aws lambda get-function-configuration --region "${region}" --function-name "${fn}" --query 'Environment.Variables.ACCESS_MODE' --output text)"
-if [ "${mode}" = "policies" ]; then
-  # Invoke the handler only. No Cognito account is created and no message sent.
-  account_client="$(jq -er 'to_entries | map(select(.value == "account")) | .[0].key' <<<"${client_map}")"
-  file="${work}/signup.json"
-  event PreSignUp_SignUp "ahara-auth-smoke-no-grant" "${account_client}" |
-    jq '.request.userAttributes = {}' >"${file}"
-  result="$(invoke "${fn}" "${file}")"
-  if [ "${result%% *}" = ok ] && jq -e '.response == {autoConfirmUser:true,autoVerifyEmail:false,autoVerifyPhone:false}' <<<"${result#ok }" >/dev/null; then
-    echo "ok   username-only account confirmed without verifying contact details"
-  else
-    echo "FAIL username-only signup: ${result}"
-    failed=1
-  fi
-
-  file="${work}/event-v2.json"
-  event TokenGeneration_Authentication chris "${client_id}" | jq '.version = "2"' >"${file}"
-  result="$(invoke "${fn}" "${file}")"
-  if [ "${result%% *}" = ok ] && \
-     jq -e '.response.claimsAndScopeOverrideDetails.accessTokenGeneration.claimsToAddOrOverride.ahara_apps | index("account")' <<<"${result#ok }" >/dev/null && \
-     jq -e '.response.claimsAndScopeOverrideDetails.accessTokenGeneration.claimsToAddOrOverride.ahara_roles | index("voltaflora:admin")' <<<"${result#ok }" >/dev/null; then
-    echo "ok   owner V2 token event gets ahara_apps and ahara_roles"
-  else
-    echo "FAIL owner V2 token event: ${result}"
-    failed=1
-  fi
+file="${work}/event-v2.json"
+event TokenGeneration_Authentication "${owner_sub}" "${owner_sub}" "${web_client_id}" | jq '.version = "2"' >"${file}"
+result="$(invoke "${fn}" "${file}")"
+if [ "${result%% *}" = ok ] && \
+   jq -e '.response.claimsAndScopeOverrideDetails.accessTokenGeneration.claimsToAddOrOverride.ahara_apps | index("account")' <<<"${result#ok }" >/dev/null && \
+   jq -e '.response.claimsAndScopeOverrideDetails.accessTokenGeneration.claimsToAddOrOverride.ahara_roles | index("voltaflora:admin")' <<<"${result#ok }" >/dev/null; then
+  echo "ok   owner V2 token event gets ahara_apps and ahara_roles"
+else
+  echo "FAIL owner V2 token event: ${result}"
+  failed=1
 fi
 
 policy="$(aws lambda get-policy --region "${region}" --function-name "${fn}" --query Policy --output text)"

@@ -74,28 +74,6 @@ fn grants(apps: &[&str]) -> Grants {
 }
 
 #[test]
-fn legacy_refuses_unknown_client() {
-    let denial = legacy("other", &client_map(), Some(&grants(&["sulion"]))).unwrap_err();
-    assert_eq!(denial.to_string(), "Unknown application: other");
-}
-
-#[test]
-fn legacy_requires_a_grant_for_every_app() {
-    assert_eq!(
-        legacy("arconis-client", &client_map(), Some(&grants(&[]))),
-        Err(Denial::NoGrant)
-    );
-    assert_eq!(
-        legacy("sulion-client", &client_map(), None),
-        Err(Denial::NoGrant)
-    );
-    assert_eq!(
-        legacy("sulion-client", &client_map(), Some(&grants(&["sulion"]))),
-        Ok("sulion")
-    );
-}
-
-#[test]
 fn open_app_admits_an_account_without_grants_or_mfa() {
     let map = client_map();
     let admitted = admit("arconis-client", &map, &registry(), &grants(&[])).unwrap();

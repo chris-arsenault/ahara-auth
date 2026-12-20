@@ -56,7 +56,7 @@ impl Caller {
 
     /// The operator manages grants for every account.
     pub fn is_operator(&self) -> bool {
-        self.username == access::BREAK_GLASS_USERNAME || self.groups.iter().any(|g| g == "admin")
+        self.groups.iter().any(|g| g == "admin")
     }
 
     /// Operator check that also recognizes the pool's published owner subject
@@ -98,10 +98,11 @@ mod tests {
 
     #[test]
     fn owner_is_operator() {
-        let caller =
+        let legacy_named =
             Caller::from_token(&token(serde_json::json!({"sub": "s", "username": "chris"})))
                 .unwrap();
-        assert!(caller.is_operator());
+        assert!(!legacy_named.is_operator());
+        assert!(!legacy_named.is_operator_with_owner(Some("uuid-owner")));
 
         let email_pool_owner = Caller::from_token(&token(
             serde_json::json!({"sub": "uuid-owner", "username": "uuid-owner"}),

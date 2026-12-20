@@ -9,8 +9,8 @@ its domain and the ALB stay in `ahara-infra`.
   trigger changes through CI.
 - The ALB `jwt-validation` rules are the only token checkers. Products never
   verify tokens, and the edge swapper only converts keys to short-lived JWTs.
-- Keep the `chris` break-glass short-circuit in the trigger until the plan
-  retires it.
+- Keep the `/ahara/cognito/owner-subject` break-glass short-circuit in the
+  trigger so the platform owner can always sign in.
 - Follow `../ahara/INTEGRATION.md` and `../ahara/CI-WORKFLOW.md` for platform
   wiring, Terraform and CI.
 - Run `make ci` before committing.

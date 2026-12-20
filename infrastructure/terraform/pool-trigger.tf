@@ -88,9 +88,6 @@ module "pool_trigger" {
     REGISTRY_PARAM      = aws_ssm_parameter.app_registry.name
     OWNER_SUBJECT_PARAM = "/ahara/cognito/owner-subject"
     WEB_CLIENT_ID       = aws_cognito_user_pool_client.web.id
-    # legacy: the ported ahara-infra rule. policies: app policies and
-    # per-account MFA.
-    ACCESS_MODE = "policies"
   }
 
   vpc = module.ctx.vpc

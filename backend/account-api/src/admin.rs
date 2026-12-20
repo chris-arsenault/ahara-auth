@@ -63,29 +63,35 @@ pub async fn list_users(
 /// Combines live Cognito pool users with stored DynamoDB grant records so
 /// every account in the pool is visible and editable by its canonical username
 /// (UUID on email-first pools). Legacy grant rows whose email matches a live
-/// Cognito user are folded onto that user rather than shown as duplicates.
+/// Cognito user are folded onto that user and suppressed so they never show up
+/// as duplicates even after a canonical row is written.
 fn merge_users(cognito_users: Vec<AccessRecord>, stored: Vec<AccessRecord>) -> Vec<AccessRecord> {
     let mut by_username: HashMap<String, AccessRecord> = stored
         .into_iter()
         .map(|record| (record.username.clone(), record))
         .collect();
-    let mut email_to_key: HashMap<String, String> = by_username
-        .values()
-        .filter_map(|r| {
-            r.email
-                .as_ref()
-                .map(|e| (e.to_ascii_lowercase(), r.username.clone()))
-        })
-        .collect();
+    let mut email_to_keys: HashMap<String, Vec<String>> = HashMap::new();
+    for record in by_username.values() {
+        if let Some(email) = &record.email {
+            email_to_keys
+                .entry(email.to_ascii_lowercase())
+                .or_default()
+                .push(record.username.clone());
+        }
+    }
 
     let mut merged = Vec::with_capacity(cognito_users.len() + by_username.len());
     for mut user in cognito_users {
-        let grant_record = by_username.remove(&user.username).or_else(|| {
-            let email = user.email.as_ref()?.to_ascii_lowercase();
-            let legacy_key = email_to_key.remove(&email)?;
-            by_username.remove(&legacy_key)
-        });
-        if let Some(grants) = grant_record {
+        let canonical = by_username.remove(&user.username);
+        let legacy = user
+            .email
+            .as_ref()
+            .and_then(|email| email_to_keys.remove(&email.to_ascii_lowercase()))
+            .into_iter()
+            .flatten()
+            .filter_map(|key| by_username.remove(&key))
+            .next();
+        if let Some(grants) = canonical.or(legacy) {
             user.apps = grants.apps;
             if grants.display_name.is_some() {
                 user.display_name = grants.display_name;
@@ -134,19 +140,46 @@ pub async fn upsert_user(
     }
     record.username = canonical.clone();
     state.put_access(&record).await?;
+    delete_stale_rows(&state, &canonical, &requested, record.email.as_deref()).await;
+    Ok(Json(record))
+}
+
+async fn delete_stale_rows(state: &State, canonical: &str, requested: &str, email: Option<&str>) {
+    let mut stale_keys = Vec::new();
     if canonical != requested {
+        stale_keys.push(requested.to_owned());
+    }
+    if let Some(target_email) = email {
+        let mut pages = state
+            .ddb
+            .scan()
+            .table_name(&state.config.access_table)
+            .into_paginator()
+            .items()
+            .send();
+        while let Some(Ok(item)) = pages.next().await {
+            if let Some(existing) = access_from_item(&item) {
+                if existing.username != canonical
+                    && existing
+                        .email
+                        .as_deref()
+                        .is_some_and(|e| e.eq_ignore_ascii_case(target_email))
+                    && !stale_keys.contains(&existing.username)
+                {
+                    stale_keys.push(existing.username);
+                }
+            }
+        }
+    }
+    for key in stale_keys {
         let _ = state
             .ddb
             .delete_item()
             .table_name(&state.config.access_table)
-            .key(
-                "username",
-                aws_sdk_dynamodb::types::AttributeValue::S(requested),
-            )
+            .key("username", aws_sdk_dynamodb::types::AttributeValue::S(key))
             .send()
             .await;
     }
-    Ok(Json(record))
 }
 
 pub async fn delete_user(
@@ -402,6 +435,38 @@ mod tests {
         assert_eq!(
             merged[1].apps,
             HashMap::from([("sulion".into(), "admin".into())])
+        );
+    }
+
+    #[test]
+    fn merge_users_suppresses_legacy_row_when_canonical_row_already_exists() {
+        let cognito = vec![AccessRecord {
+            username: "04482438-uuid".into(),
+            email: Some("chris@chris-arsenault.net".into()),
+            display_name: Some("chris".into()),
+            apps: HashMap::new(),
+        }];
+        let stored = vec![
+            AccessRecord {
+                username: "chris".into(),
+                email: Some("chris@chris-arsenault.net".into()),
+                display_name: Some("chris".into()),
+                apps: HashMap::from([("sulion".into(), "admin".into())]),
+            },
+            AccessRecord {
+                username: "04482438-uuid".into(),
+                email: Some("chris@chris-arsenault.net".into()),
+                display_name: Some("Chris".into()),
+                apps: HashMap::from([("voltaflora".into(), "admin".into())]),
+            },
+        ];
+        let merged = merge_users(cognito, stored);
+        assert_eq!(merged.len(), 1);
+        assert_eq!(merged[0].username, "04482438-uuid");
+        assert_eq!(merged[0].display_name.as_deref(), Some("Chris"));
+        assert_eq!(
+            merged[0].apps,
+            HashMap::from([("voltaflora".into(), "admin".into())])
         );
     }
 }
