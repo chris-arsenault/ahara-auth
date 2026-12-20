@@ -76,6 +76,8 @@ pub struct Claims {
     pub username: String,
     pub aud: String,
     pub scope: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ahara_roles: Vec<String>,
     pub key_id: String,
     pub token_use: &'static str,
     pub iat: u64,
@@ -89,6 +91,7 @@ impl Claims {
         owner: Owner<'_>,
         audience: &str,
         scopes: &[String],
+        ahara_roles: Vec<String>,
         now: u64,
         jti: String,
     ) -> Self {
@@ -98,6 +101,7 @@ impl Claims {
             username: owner.username.to_string(),
             aud: audience.to_string(),
             scope: scopes.join(" "),
+            ahara_roles,
             key_id: owner.key_id.to_string(),
             token_use: "access",
             iat: now,

@@ -99,8 +99,10 @@ if [ "${mode}" = "policies" ]; then
   file="${work}/event-v2.json"
   event TokenGeneration_Authentication chris "${client_id}" | jq '.version = "2"' >"${file}"
   result="$(invoke "${fn}" "${file}")"
-  if [ "${result%% *}" = ok ] && jq -e '.response.claimsAndScopeOverrideDetails.accessTokenGeneration.claimsToAddOrOverride.ahara_apps | index("account")' <<<"${result#ok }" >/dev/null; then
-    echo "ok   owner V2 token event gets ahara_apps"
+  if [ "${result%% *}" = ok ] && \
+     jq -e '.response.claimsAndScopeOverrideDetails.accessTokenGeneration.claimsToAddOrOverride.ahara_apps | index("account")' <<<"${result#ok }" >/dev/null && \
+     jq -e '.response.claimsAndScopeOverrideDetails.accessTokenGeneration.claimsToAddOrOverride.ahara_roles | index("voltaflora:admin")' <<<"${result#ok }" >/dev/null; then
+    echo "ok   owner V2 token event gets ahara_apps and ahara_roles"
   else
     echo "FAIL owner V2 token event: ${result}"
     failed=1

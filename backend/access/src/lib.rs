@@ -17,6 +17,10 @@ pub const BREAK_GLASS_USERNAME: &str = "chris";
 /// the product's app key).
 pub const APPS_CLAIM: &str = "ahara_apps";
 
+/// Access-token claim listing per-app roles as `"<app>:<role>"` strings
+/// (for example `"voltaflora:admin"`).
+pub const ROLES_CLAIM: &str = "ahara_roles";
+
 /// Client-map key for the shared public PKCE web client (`ahara-auth-web`).
 /// One client and one managed-login branding serve every Ahara web SPA;
 /// per-app authorization is enforced at each product's ALB via `ahara_apps`.
@@ -102,6 +106,9 @@ pub type ClientMap = HashMap<String, String>;
 
 /// App keys granted to one account.
 pub type Grants = HashSet<String>;
+
+/// Per-app role assignments for one account (`app_key -> role`).
+pub type AppRoles = HashMap<String, String>;
 
 /// Why a token is refused. The message is what Cognito shows the client.
 #[derive(Debug, PartialEq, Eq)]
@@ -225,6 +232,32 @@ pub fn allowed_apps(registry: &Registry, grants: &Grants) -> Vec<String> {
         .collect();
     apps.sort();
     apps
+}
+
+/// Formats per-app roles as sorted, unique `"<app>:<role>"` strings for the
+/// `ahara_roles` access-token claim.
+pub fn format_roles(roles: &AppRoles) -> Vec<String> {
+    let mut entries: Vec<String> = roles
+        .iter()
+        .filter_map(|(app, role)| {
+            let app = app.trim();
+            let role = role.trim();
+            (!app.is_empty() && !role.is_empty()).then(|| format!("{app}:{role}"))
+        })
+        .collect();
+    entries.sort();
+    entries.dedup();
+    entries
+}
+
+/// Roles for the platform owner: `"admin"` for every registered app alongside
+/// any explicit grants from the access table.
+pub fn owner_roles(registry: &Registry, explicit: &AppRoles) -> Vec<String> {
+    let mut merged = explicit.clone();
+    for app in registry.apps.keys() {
+        merged.insert(app.clone(), "admin".to_string());
+    }
+    format_roles(&merged)
 }
 
 /// The policy rule for an app already identified, as the key token endpoint

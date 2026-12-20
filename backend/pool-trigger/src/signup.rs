@@ -12,7 +12,9 @@ pub(super) async fn local(payload: Value) -> Result<Value, Error> {
         return Err("Choose another username".into());
     }
     let clients = store::clients().await;
-    let grants = store::grants(clients, &event.user_name).await?;
+    let grants = store::app_roles(clients, &event.user_name)
+        .await?
+        .map(|roles| roles.into_keys().collect());
     let map = store::client_map(clients).await?;
     let registry = store::registry(clients).await?;
     confirm(

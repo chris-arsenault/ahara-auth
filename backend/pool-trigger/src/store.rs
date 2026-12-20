@@ -4,7 +4,7 @@
 //! container for a few minutes. Grants and MFA status are read on every event
 //! so a revocation applies to the next token.
 
-use access::{ClientMap, Grants, Registry};
+use access::{AppRoles, ClientMap, Registry};
 use aws_sdk_cognitoidentityprovider::types::{
     ProviderUserIdentifierType, UserStatusType, UserType,
 };
@@ -121,8 +121,9 @@ pub async fn owner_subject(clients: &Clients) -> Option<String> {
         .filter(|s| !s.is_empty())
 }
 
-/// The account's granted app keys, or `None` when it has no access record.
-pub async fn grants(clients: &Clients, username: &str) -> Result<Option<Grants>, Error> {
+/// The account's granted app roles (`app_key -> role`), or `None` when it has
+/// no access record.
+pub async fn app_roles(clients: &Clients, username: &str) -> Result<Option<AppRoles>, Error> {
     let table_name = env::var("TABLE_NAME")?;
     let result = clients
         .ddb
@@ -137,7 +138,11 @@ pub async fn grants(clients: &Clients, username: &str) -> Result<Option<Grants>,
         .item()
         .and_then(|item| item.get("apps"))
         .and_then(|apps| apps.as_m().ok())
-        .map(|apps| apps.keys().cloned().collect()))
+        .map(|apps| {
+            apps.iter()
+                .filter_map(|(k, v)| v.as_s().ok().map(|role| (k.clone(), role.clone())))
+                .collect()
+        }))
 }
 
 /// Whether the account has an MFA factor enabled.

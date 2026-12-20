@@ -270,3 +270,31 @@ fn allowed_apps_are_open_apps_plus_grants_sorted_and_unique() {
         ["account", "arconis", "library", "sulion"]
     );
 }
+
+#[test]
+fn format_roles_emits_sorted_app_role_pairs() {
+    let roles = AppRoles::from([
+        ("voltaflora".to_string(), "admin".to_string()),
+        ("arconis".to_string(), "member".to_string()),
+        ("blank".to_string(), "  ".to_string()),
+    ]);
+    assert_eq!(format_roles(&roles), ["arconis:member", "voltaflora:admin"]);
+}
+
+#[test]
+fn owner_roles_grants_admin_on_every_registered_app() {
+    let registry = registry();
+    let explicit = AppRoles::from([
+        ("arconis".to_string(), "member".to_string()),
+        ("custom".to_string(), "readonly".to_string()),
+    ]);
+    assert_eq!(
+        owner_roles(&registry, &explicit),
+        [
+            "account:admin",
+            "arconis:admin",
+            "custom:readonly",
+            "library:admin"
+        ]
+    );
+}

@@ -3,7 +3,7 @@
 mod signup;
 mod store;
 
-use access::{Denial, Grants, APPS_CLAIM, BREAK_GLASS_USERNAME};
+use access::{AppRoles, Denial, Grants, APPS_CLAIM, BREAK_GLASS_USERNAME, ROLES_CLAIM};
 use lambda_runtime::{service_fn, Error, LambdaEvent};
 use serde::Deserialize;
 use std::env;
@@ -54,11 +54,21 @@ fn is_owner(event: &CognitoEvent, owner_subject: Option<&str>) -> bool {
         })
 }
 
-/// Adds the apps claim to a V2 pre-token-generation response.
-fn with_apps(mut payload: serde_json::Value, apps: Vec<String>) -> serde_json::Value {
+/// Adds `ahara_apps` (and `ahara_roles` when non-empty) to a V2
+/// pre-token-generation response.
+fn with_claims(
+    mut payload: serde_json::Value,
+    apps: Vec<String>,
+    roles: Vec<String>,
+) -> serde_json::Value {
+    let mut claims = serde_json::Map::new();
+    claims.insert(APPS_CLAIM.to_string(), serde_json::json!(apps));
+    if !roles.is_empty() {
+        claims.insert(ROLES_CLAIM.to_string(), serde_json::json!(roles));
+    }
     payload["response"] = serde_json::json!({
         "claimsAndScopeOverrideDetails": {
-            "accessTokenGeneration": {"claimsToAddOrOverride": {APPS_CLAIM: apps}}
+            "accessTokenGeneration": {"claimsToAddOrOverride": claims}
         }
     });
     payload
@@ -122,9 +132,9 @@ async fn handler(event: LambdaEvent<serde_json::Value>) -> Result<serde_json::Va
             Ok(payload)
         }
         Mode::Policies => {
-            let apps = check_policies(&cognito).await?;
+            let (apps, roles) = check_policies(&cognito).await?;
             Ok(if cognito.takes_access_claims() {
-                with_apps(payload, apps)
+                with_claims(payload, apps, roles)
             } else {
                 payload
             })
@@ -133,50 +143,57 @@ async fn handler(event: LambdaEvent<serde_json::Value>) -> Result<serde_json::Va
 }
 
 /// The owner signs in even when the mode or a lookup is broken; only the apps
-/// claim depends on them.
+/// and roles claims depend on them.
 async fn owner_payload(event: &CognitoEvent, payload: serde_json::Value) -> serde_json::Value {
     if Mode::from_env().ok() != Some(Mode::Policies) || !event.takes_access_claims() {
         return payload;
     }
-    match owner_apps(event).await {
-        Ok(apps) => with_apps(payload, apps),
+    match owner_claims(event).await {
+        Ok((apps, roles)) => with_claims(payload, apps, roles),
         Err(error) => {
-            warn!(username = event.user_name, %error, "Owner apps claim omitted");
+            warn!(username = event.user_name, %error, "Owner apps/roles claims omitted");
             payload
         }
     }
 }
 
-/// Every registered app plus the owner's grants.
-async fn owner_apps(event: &CognitoEvent) -> Result<Vec<String>, Error> {
+/// Every registered app plus the owner's grants, with `"admin"` on every
+/// registered app.
+async fn owner_claims(event: &CognitoEvent) -> Result<(Vec<String>, Vec<String>), Error> {
     let clients = store::clients().await;
     let registry = store::registry(clients).await?;
-    let mut grants = store::grants(clients, &event.user_name)
+    let explicit = store::app_roles(clients, &event.user_name)
         .await?
-        .unwrap_or_else(Grants::new);
+        .unwrap_or_else(AppRoles::new);
+    let mut grants: Grants = explicit.keys().cloned().collect();
     grants.extend(registry.apps.keys().cloned());
-    Ok(access::allowed_apps(&registry, &grants))
+    Ok((
+        access::allowed_apps(&registry, &grants),
+        access::owner_roles(&registry, &explicit),
+    ))
 }
 
 async fn check_legacy(event: &CognitoEvent) -> Result<(), Error> {
     let clients = store::clients().await;
     let client_map = store::client_map(clients).await?;
-    let grants = store::grants(clients, &event.user_name)
+    let roles = store::app_roles(clients, &event.user_name)
         .await?
         .ok_or(Denial::NoGrant)?;
+    let grants: Grants = roles.keys().cloned().collect();
     let app_key = access::legacy(&event.caller_context.client_id, &client_map, Some(&grants))?;
     info!(username = event.user_name, app = app_key, "Access granted");
     Ok(())
 }
 
-/// Applies app policies and per-account MFA; returns the apps the account may
-/// use, for the access-token claim.
-async fn check_policies(event: &CognitoEvent) -> Result<Vec<String>, Error> {
+/// Applies app policies and per-account MFA; returns the apps and roles claims
+/// for the access token.
+async fn check_policies(event: &CognitoEvent) -> Result<(Vec<String>, Vec<String>), Error> {
     let clients = store::clients().await;
     let client_map = store::client_map(clients).await?;
-    let grants = store::grants(clients, &event.user_name)
+    let app_roles = store::app_roles(clients, &event.user_name)
         .await?
-        .unwrap_or_else(Grants::new);
+        .unwrap_or_else(AppRoles::new);
+    let grants: Grants = app_roles.keys().cloned().collect();
     let registry = store::registry(clients).await?;
     let admitted = access::admit_client(
         &event.caller_context.client_id,
@@ -197,7 +214,10 @@ async fn check_policies(event: &CognitoEvent) -> Result<Vec<String>, Error> {
         needs_mfa = admitted.needs_mfa,
         "Access granted"
     );
-    Ok(access::allowed_apps(&registry, &grants))
+    Ok((
+        access::allowed_apps(&registry, &grants),
+        access::format_roles(&app_roles),
+    ))
 }
 
 /// Runs the Lambda event loop.
@@ -259,15 +279,30 @@ mod tests {
     }
 
     #[test]
-    fn apps_claim_lands_in_the_v2_access_token_response() {
+    fn apps_and_roles_claims_land_in_the_v2_access_token_response() {
         let payload = serde_json::json!({"version": "2", "response": {"claimsAndScopeOverrideDetails": null}});
-        let out = with_apps(payload, vec!["arconis".into(), "sulion".into()]);
+        let out = with_claims(
+            payload.clone(),
+            vec!["arconis".into(), "sulion".into()],
+            vec!["voltaflora:admin".into()],
+        );
+        let claims = &out["response"]["claimsAndScopeOverrideDetails"]["accessTokenGeneration"]
+            ["claimsToAddOrOverride"];
         assert_eq!(
-            out["response"]["claimsAndScopeOverrideDetails"]["accessTokenGeneration"]
-                ["claimsToAddOrOverride"]["ahara_apps"],
+            claims["ahara_apps"],
             serde_json::json!(["arconis", "sulion"])
         );
+        assert_eq!(
+            claims["ahara_roles"],
+            serde_json::json!(["voltaflora:admin"])
+        );
         assert_eq!(out["version"], "2");
+
+        let without_roles = with_claims(payload, vec!["voltaflora".into()], vec![]);
+        let claims = &without_roles["response"]["claimsAndScopeOverrideDetails"]
+            ["accessTokenGeneration"]["claimsToAddOrOverride"];
+        assert_eq!(claims["ahara_apps"], serde_json::json!(["voltaflora"]));
+        assert!(claims.get("ahara_roles").is_none());
     }
 
     #[tokio::test]

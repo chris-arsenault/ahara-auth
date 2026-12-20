@@ -56,6 +56,7 @@ fn claims() -> Claims {
         owner,
         "https://arconis.ahara.io",
         &["read".to_string(), "write".to_string()],
+        vec!["arconis:admin".to_string()],
         1_000,
         "jti-1".to_string(),
     )
@@ -66,8 +67,27 @@ fn claims_mirror_an_access_token() {
     let value = serde_json::to_value(claims()).unwrap();
     assert_eq!(value["token_use"], "access");
     assert_eq!(value["scope"], "read write");
+    assert_eq!(value["ahara_roles"], serde_json::json!(["arconis:admin"]));
     assert_eq!(value["exp"], 1_000 + TOKEN_LIFETIME_SECS);
     assert_eq!(value["aud"], "https://arconis.ahara.io");
+
+    let no_roles = Claims::new(
+        "https://api.account.ahara.io",
+        Owner {
+            sub: "sub-1",
+            username: "user",
+            key_id: "abcdefghijklmnop",
+        },
+        "https://arconis.ahara.io",
+        &[],
+        vec![],
+        1_000,
+        "jti-2".to_string(),
+    );
+    assert!(serde_json::to_value(no_roles)
+        .unwrap()
+        .get("ahara_roles")
+        .is_none());
 }
 
 #[test]
