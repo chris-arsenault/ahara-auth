@@ -55,7 +55,7 @@ resource "aws_cognito_user_pool_client" "agents" {
   allowed_oauth_flows_user_pool_client = true
   allowed_oauth_flows                  = ["code"]
   allowed_oauth_scopes                 = ["openid", "email", "profile"]
-  supported_identity_providers         = ["COGNITO"]
+  supported_identity_providers         = local.federated_identity_providers
   explicit_auth_flows                  = ["ALLOW_REFRESH_TOKEN_AUTH", "ALLOW_USER_AUTH"]
   # Required with the code flow; CIMD clients redirect to the URIs in their
   # own metadata document instead.

@@ -37,7 +37,7 @@ resource "aws_cognito_user_pool_client" "account" {
   allowed_oauth_scopes          = ["openid", "email", "profile", "aws.cognito.signin.user.admin"]
   callback_urls                 = ["https://${local.account_hostname}/callback"]
   logout_urls                   = ["https://${local.account_hostname}/"]
-  supported_identity_providers  = ["COGNITO"]
+  supported_identity_providers  = local.federated_identity_providers
   prevent_user_existence_errors = "ENABLED"
 }
 
