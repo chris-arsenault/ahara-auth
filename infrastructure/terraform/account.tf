@@ -48,6 +48,12 @@ resource "aws_ssm_parameter" "account_client" {
   value = aws_cognito_user_pool_client.account.id
 }
 
+resource "aws_cognito_managed_login_branding" "account" {
+  user_pool_id                = module.ctx.cognito.user_pool_id
+  client_id                   = aws_cognito_user_pool_client.account.id
+  use_cognito_provided_values = true
+}
+
 data "aws_iam_policy_document" "account_api" {
   statement {
     actions = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:Query"]

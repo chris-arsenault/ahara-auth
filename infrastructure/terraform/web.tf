@@ -87,3 +87,9 @@ resource "aws_ssm_parameter" "web_client_id" {
   type  = "String"
   value = aws_cognito_user_pool_client.web.id
 }
+
+resource "aws_cognito_managed_login_branding" "web" {
+  user_pool_id                = module.ctx.cognito.user_pool_id
+  client_id                   = aws_cognito_user_pool_client.web.id
+  use_cognito_provided_values = true
+}

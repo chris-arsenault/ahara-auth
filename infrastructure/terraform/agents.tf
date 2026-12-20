@@ -74,6 +74,12 @@ resource "awscc_cognito_cimd_policy" "agents" {
   cache_duration = 86400
 }
 
+resource "aws_cognito_managed_login_branding" "agents" {
+  user_pool_id                = module.ctx.cognito.user_pool_id
+  client_id                   = aws_cognito_user_pool_client.agents.id
+  use_cognito_provided_values = true
+}
+
 resource "aws_cognito_resource_server" "product" {
   for_each     = local.product_resources
   user_pool_id = module.ctx.cognito.user_pool_id
