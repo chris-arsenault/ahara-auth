@@ -8,6 +8,7 @@ export const regularMe: Me = {
   operator: false,
   mfaRequired: false,
   mfaEnrolled: false,
+  federated: false,
 };
 
 export const sampleApps: AppEntry[] = [

@@ -16,14 +16,18 @@ const SELF_SERVE_ROLE: &str = "member";
 
 struct Account {
     caller: Caller,
+    operator: bool,
     record: AccessRecord,
     registry: Registry,
     mfa_required: bool,
     mfa_enrolled: bool,
+    federated: bool,
 }
 
 async fn load(state: &State, headers: &HeaderMap) -> ApiResult<Account> {
     let caller = Caller::from_headers(headers)?;
+    let owner_subject = state.owner_subject().await;
+    let operator = caller.is_operator_with_owner(owner_subject.as_deref());
     let registry = state.registry().await?;
     let record = state
         .access(&caller.username)
@@ -32,14 +36,16 @@ async fn load(state: &State, headers: &HeaderMap) -> ApiResult<Account> {
             username: caller.username.clone(),
             ..AccessRecord::default()
         });
-    let mfa_required = access::needs_mfa(&registry, &record.grants()) || caller.is_operator();
-    let mfa_enrolled = state.mfa_enrolled(&caller.username).await?;
+    let mfa_required = access::needs_mfa(&registry, &record.grants()) || operator;
+    let status = state.user_status(&caller.username).await?;
     Ok(Account {
         caller,
+        operator,
         record,
         registry,
         mfa_required,
-        mfa_enrolled,
+        mfa_enrolled: status.mfa_enrolled,
+        federated: status.federated,
     })
 }
 
@@ -61,15 +67,17 @@ pub struct Me {
     operator: bool,
     mfa_required: bool,
     mfa_enrolled: bool,
+    federated: bool,
 }
 
 pub async fn me(Extract(state): Extract<Arc<State>>, headers: HeaderMap) -> ApiResult<Json<Me>> {
     let account = load(&state, &headers).await?;
     Ok(Json(Me {
-        operator: account.caller.is_operator(),
+        operator: account.operator,
         username: account.caller.username,
         mfa_required: account.mfa_required,
         mfa_enrolled: account.mfa_enrolled,
+        federated: account.federated,
     }))
 }
 

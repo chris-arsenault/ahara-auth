@@ -11,16 +11,17 @@ locals {
   key_issuer       = "https://${local.account_api_host}"
 
   account_api_env = {
-    ACCESS_TABLE    = local.access_table_name
-    KEYS_TABLE      = aws_dynamodb_table.api_keys.name
-    REGISTRY_PARAM  = aws_ssm_parameter.app_registry.name
-    USER_POOL_ID    = module.ctx.cognito.user_pool_id
-    SIGNING_KEY_ARN = aws_kms_key.key_signing.arn
-    SIGNING_KID     = aws_kms_key.key_signing.key_id
-    ISSUER          = local.key_issuer
-    COGNITO_DOMAIN  = "https://${module.ctx.cognito.domain}"
-    COGNITO_ISSUER  = module.ctx.cognito.issuer
-    ALLOWED_ORIGIN  = "https://${local.account_hostname}"
+    ACCESS_TABLE        = local.access_table_name
+    KEYS_TABLE          = aws_dynamodb_table.api_keys.name
+    REGISTRY_PARAM      = aws_ssm_parameter.app_registry.name
+    OWNER_SUBJECT_PARAM = "/ahara/cognito/owner-subject"
+    USER_POOL_ID        = module.ctx.cognito.user_pool_id
+    SIGNING_KEY_ARN     = aws_kms_key.key_signing.arn
+    SIGNING_KID         = aws_kms_key.key_signing.key_id
+    ISSUER              = local.key_issuer
+    COGNITO_DOMAIN      = "https://${module.ctx.cognito.domain}"
+    COGNITO_ISSUER      = module.ctx.cognito.issuer
+    ALLOWED_ORIGIN      = "https://${local.account_hostname}"
   }
 }
 
@@ -60,8 +61,11 @@ data "aws_iam_policy_document" "account_api" {
     resources = [data.aws_dynamodb_table.access.arn]
   }
   statement {
-    actions   = ["ssm:GetParameter"]
-    resources = [aws_ssm_parameter.app_registry.arn]
+    actions = ["ssm:GetParameter"]
+    resources = [
+      aws_ssm_parameter.app_registry.arn,
+      "arn:aws:ssm:${local.aws_region}:${data.aws_caller_identity.current.account_id}:parameter/ahara/cognito/owner-subject",
+    ]
   }
   statement {
     actions = [
@@ -104,7 +108,7 @@ module "account_api" {
       reserved_concurrent_executions = 10
       routes = [
         { priority = 360, paths = ["/health", "/.well-known/*", "/oauth/*"], methods = ["GET"], authenticated = false },
-        { priority = 361, paths = ["/token", "/oauth/token", "/oauth/revoke"], methods = ["POST"], authenticated = false },
+        { priority = 361, paths = ["/token", "/oauth/token", "/oauth/revoke", "/oauth/github/*"], methods = ["POST"], authenticated = false },
         { priority = 362, paths = ["/*"], authenticated = true },
       ]
     }

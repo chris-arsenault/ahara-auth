@@ -58,6 +58,14 @@ impl Caller {
     pub fn is_operator(&self) -> bool {
         self.username == access::BREAK_GLASS_USERNAME || self.groups.iter().any(|g| g == "admin")
     }
+
+    /// Operator check that also recognizes the pool's published owner subject
+    /// UUID (needed on email-as-username pools where `username` is a UUID).
+    pub fn is_operator_with_owner(&self, owner_subject: Option<&str>) -> bool {
+        self.is_operator()
+            || owner_subject
+                .is_some_and(|sub| !sub.is_empty() && (self.sub == sub || self.username == sub))
+    }
 }
 
 #[cfg(test)]
@@ -94,6 +102,14 @@ mod tests {
             Caller::from_token(&token(serde_json::json!({"sub": "s", "username": "chris"})))
                 .unwrap();
         assert!(caller.is_operator());
+
+        let email_pool_owner = Caller::from_token(&token(
+            serde_json::json!({"sub": "uuid-owner", "username": "uuid-owner"}),
+        ))
+        .unwrap();
+        assert!(!email_pool_owner.is_operator());
+        assert!(email_pool_owner.is_operator_with_owner(Some("uuid-owner")));
+        assert!(!email_pool_owner.is_operator_with_owner(Some("other-uuid")));
     }
 
     #[test]

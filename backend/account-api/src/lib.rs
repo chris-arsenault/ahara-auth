@@ -8,6 +8,7 @@ mod account;
 mod admin;
 pub mod caller;
 mod error;
+mod github;
 mod oauth;
 mod store;
 mod token;
@@ -18,14 +19,15 @@ use axum::Router;
 use lambda_http::Error;
 use std::env;
 use std::sync::Arc;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
-use tokio::sync::OnceCell;
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use tokio::sync::{Mutex, OnceCell};
 use tower_http::cors::{Any, CorsLayer};
 
 pub struct Config {
     pub access_table: String,
     pub keys_table: String,
     pub registry_param: String,
+    pub owner_subject_param: Option<String>,
     pub user_pool_id: String,
     pub signing_key_arn: String,
     pub signing_kid: String,
@@ -42,6 +44,9 @@ impl Config {
             access_table: var("ACCESS_TABLE")?,
             keys_table: var("KEYS_TABLE")?,
             registry_param: var("REGISTRY_PARAM")?,
+            owner_subject_param: env::var("OWNER_SUBJECT_PARAM")
+                .ok()
+                .filter(|v| !v.trim().is_empty()),
             user_pool_id: var("USER_POOL_ID")?,
             signing_key_arn: var("SIGNING_KEY_ARN")?,
             signing_kid: var("SIGNING_KID")?,
@@ -61,6 +66,7 @@ pub struct State {
     pub kms: aws_sdk_kms::Client,
     pub http: reqwest::Client,
     pub jwks: OnceCell<serde_json::Value>,
+    pub owner_subject: Mutex<Option<(Instant, String)>>,
 }
 
 pub fn now() -> u64 {
@@ -96,6 +102,16 @@ pub fn router(state: Arc<State>) -> Result<Router, Error> {
         .route(
             "/oauth/clients/chatgpt/{id}/client.json",
             get(oauth::chatgpt_callback_client),
+        )
+        .route(
+            "/oauth/github/.well-known/openid-configuration",
+            get(github::discovery),
+        )
+        .route("/oauth/github/authorize", get(github::authorize))
+        .route("/oauth/github/token", post(github::token_exchange))
+        .route(
+            "/oauth/github/userinfo",
+            get(github::userinfo).post(github::userinfo),
         )
         .layer(discovery_cors);
     let api_routes = Router::new()
@@ -141,6 +157,7 @@ pub async fn run() -> Result<(), Error> {
         kms: aws_sdk_kms::Client::new(&aws),
         http,
         jwks: OnceCell::new(),
+        owner_subject: Mutex::new(None),
     });
     lambda_http::run(router(state)?).await
 }

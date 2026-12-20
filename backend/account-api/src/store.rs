@@ -3,9 +3,13 @@
 use crate::error::{ApiError, ApiResult};
 use crate::State;
 use access::{Grants, Registry};
+use aws_sdk_cognitoidentityprovider::types::UserStatusType;
 use aws_sdk_dynamodb::types::AttributeValue;
 use serde::Serialize;
 use std::collections::HashMap;
+use std::time::{Duration, Instant};
+
+const OWNER_SUBJECT_CACHE_TTL: Duration = Duration::from_secs(300);
 
 type Item = HashMap<String, AttributeValue>;
 
@@ -149,6 +153,13 @@ pub fn key_to_item(key: &KeyRecord) -> Item {
     ])
 }
 
+/// Cognito-side status for an account: whether MFA is enrolled and whether it
+/// exists only as an unlinked external-provider user.
+pub struct CognitoUserStatus {
+    pub mfa_enrolled: bool,
+    pub federated: bool,
+}
+
 impl State {
     pub async fn registry(&self) -> ApiResult<Registry> {
         let param = self
@@ -163,6 +174,29 @@ impl State {
             .and_then(|p| p.value())
             .unwrap_or_default();
         serde_json::from_str(value).map_err(ApiError::internal)
+    }
+
+    pub async fn owner_subject(&self) -> Option<String> {
+        let param_name = self.config.owner_subject_param.as_deref()?;
+        let mut guard = self.owner_subject.lock().await;
+        if let Some((loaded, value)) = guard.as_ref() {
+            if loaded.elapsed() < OWNER_SUBJECT_CACHE_TTL {
+                return Some(value.clone());
+            }
+        }
+        let value = self
+            .ssm
+            .get_parameter()
+            .name(param_name)
+            .send()
+            .await
+            .ok()?
+            .parameter()
+            .and_then(|p| p.value())
+            .map(|s| s.trim().to_owned())
+            .filter(|s| !s.is_empty())?;
+        *guard = Some((Instant::now(), value.clone()));
+        Some(value)
     }
 
     pub async fn access(&self, username: &str) -> ApiResult<Option<AccessRecord>> {
@@ -189,7 +223,7 @@ impl State {
         Ok(())
     }
 
-    pub async fn mfa_enrolled(&self, username: &str) -> ApiResult<bool> {
+    pub async fn user_status(&self, username: &str) -> ApiResult<CognitoUserStatus> {
         let user = self
             .cognito
             .admin_get_user()
@@ -198,7 +232,14 @@ impl State {
             .send()
             .await
             .map_err(ApiError::internal)?;
-        Ok(!user.user_mfa_setting_list().is_empty())
+        Ok(CognitoUserStatus {
+            mfa_enrolled: !user.user_mfa_setting_list().is_empty(),
+            federated: user.user_status() == Some(&UserStatusType::ExternalProvider),
+        })
+    }
+
+    pub async fn mfa_enrolled(&self, username: &str) -> ApiResult<bool> {
+        Ok(self.user_status(username).await?.mfa_enrolled)
     }
 
     pub async fn key(&self, id: &str) -> ApiResult<Option<KeyRecord>> {

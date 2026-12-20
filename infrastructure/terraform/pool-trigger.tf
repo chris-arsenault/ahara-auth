@@ -40,11 +40,16 @@ data "aws_iam_policy_document" "pool_trigger" {
     actions = ["ssm:GetParameter"]
     resources = [
       "arn:aws:ssm:${local.aws_region}:${data.aws_caller_identity.current.account_id}:parameter${local.client_map_param}",
+      "arn:aws:ssm:${local.aws_region}:${data.aws_caller_identity.current.account_id}:parameter/ahara/cognito/owner-subject",
       aws_ssm_parameter.app_registry.arn,
     ]
   }
   statement {
-    actions   = ["cognito-idp:AdminGetUser"]
+    actions = [
+      "cognito-idp:AdminGetUser",
+      "cognito-idp:ListUsers",
+      "cognito-idp:AdminLinkProviderForUser",
+    ]
     resources = [module.ctx.cognito.user_pool_arn]
   }
 }
@@ -78,10 +83,11 @@ module "pool_trigger" {
   timeout  = 5
 
   environment = {
-    TABLE_NAME       = local.access_table_name
-    CLIENT_MAP_PARAM = local.client_map_param
-    REGISTRY_PARAM   = aws_ssm_parameter.app_registry.name
-    WEB_CLIENT_ID    = aws_cognito_user_pool_client.web.id
+    TABLE_NAME          = local.access_table_name
+    CLIENT_MAP_PARAM    = local.client_map_param
+    REGISTRY_PARAM      = aws_ssm_parameter.app_registry.name
+    OWNER_SUBJECT_PARAM = "/ahara/cognito/owner-subject"
+    WEB_CLIENT_ID       = aws_cognito_user_pool_client.web.id
     # legacy: the ported ahara-infra rule. policies: app policies and
     # per-account MFA.
     ACCESS_MODE = "policies"

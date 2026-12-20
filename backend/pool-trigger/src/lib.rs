@@ -20,6 +20,15 @@ struct CognitoEvent {
     version: String,
     #[serde(default)]
     trigger_source: String,
+    #[serde(default)]
+    request: EventRequest,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct EventRequest {
+    #[serde(default)]
+    user_attributes: std::collections::HashMap<String, String>,
 }
 
 impl CognitoEvent {
@@ -28,6 +37,21 @@ impl CognitoEvent {
     fn takes_access_claims(&self) -> bool {
         self.version == "2" && self.trigger_source.starts_with("TokenGeneration")
     }
+
+    fn sub(&self) -> Option<&str> {
+        self.request
+            .user_attributes
+            .get("sub")
+            .map(String::as_str)
+            .filter(|s| !s.is_empty())
+    }
+}
+
+fn is_owner(event: &CognitoEvent, owner_subject: Option<&str>) -> bool {
+    event.user_name == BREAK_GLASS_USERNAME
+        || owner_subject.is_some_and(|sub| {
+            !sub.is_empty() && (event.user_name == sub || event.sub() == Some(sub))
+        })
 }
 
 /// Adds the apps claim to a V2 pre-token-generation response.
@@ -71,6 +95,7 @@ async fn handler(event: LambdaEvent<serde_json::Value>) -> Result<serde_json::Va
     // shortcuts for a registration event.
     match payload["triggerSource"].as_str() {
         Some("PreSignUp_SignUp") => return signup::local(payload).await,
+        Some("PreSignUp_ExternalProvider") => return signup::external(payload).await,
         Some(source) if source.starts_with("PreSignUp_") => return Ok(payload),
         _ => {}
     }
@@ -81,7 +106,12 @@ async fn handler(event: LambdaEvent<serde_json::Value>) -> Result<serde_json::Va
 
     info!(username, client_id, "Application entitlement check");
 
-    if username == BREAK_GLASS_USERNAME {
+    let owner_subject = if username == BREAK_GLASS_USERNAME {
+        None
+    } else {
+        store::owner_subject(store::clients().await).await
+    };
+    if is_owner(&cognito, owner_subject.as_deref()) {
         info!(username, "Seeded admin access granted");
         return Ok(owner_payload(&cognito, payload).await);
     }
@@ -249,5 +279,21 @@ mod tests {
         });
         let event = LambdaEvent::new(payload.clone(), lambda_runtime::Context::default());
         assert_eq!(handler(event).await.unwrap(), payload);
+    }
+
+    #[test]
+    fn owner_matches_break_glass_username_or_owner_subject() {
+        let uuid_event: CognitoEvent = serde_json::from_value(serde_json::json!({
+            "callerContext": {"clientId": "c"},
+            "userName": "11111111-2222-3333-4444-555555555555",
+            "request": {"userAttributes": {"sub": "11111111-2222-3333-4444-555555555555"}}
+        }))
+        .unwrap();
+        assert!(is_owner(
+            &uuid_event,
+            Some("11111111-2222-3333-4444-555555555555")
+        ));
+        assert!(!is_owner(&uuid_event, Some("other-sub")));
+        assert!(!is_owner(&uuid_event, None));
     }
 }

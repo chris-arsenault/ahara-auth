@@ -116,7 +116,7 @@ pub struct Owner<'a> {
 }
 
 /// `base64url(header).base64url(claims)`, the bytes KMS signs.
-pub fn signing_input(kid: &str, claims: &Claims) -> String {
+pub fn signing_input<T: Serialize>(kid: &str, claims: &T) -> String {
     let header = serde_json::json!({"alg": "RS256", "typ": "JWT", "kid": kid});
     format!(
         "{}.{}",

@@ -5,6 +5,9 @@
 //! so a revocation applies to the next token.
 
 use access::{ClientMap, Grants, Registry};
+use aws_sdk_cognitoidentityprovider::types::{
+    ProviderUserIdentifierType, UserStatusType, UserType,
+};
 use aws_sdk_cognitoidentityprovider::Client as CognitoClient;
 use aws_sdk_dynamodb::{types::AttributeValue, Client as DdbClient};
 use aws_sdk_ssm::Client as SsmClient;
@@ -63,6 +66,21 @@ impl<T: Clone + DeserializeOwned> Cached<T> {
 
 static CLIENT_MAP: Cached<ClientMap> = Cached::new();
 static REGISTRY: Cached<Registry> = Cached::new();
+static OWNER_SUBJECT: Cached<String> = Cached::new();
+
+impl Cached<String> {
+    async fn get_raw(&self, ssm: &SsmClient, param_env: &str) -> Result<String, Error> {
+        let mut guard = self.value.lock().await;
+        if let Some((loaded, value)) = guard.as_ref() {
+            if loaded.elapsed() < CACHE_TTL {
+                return Ok(value.clone());
+            }
+        }
+        let value = parameter(ssm, param_env).await?;
+        *guard = Some((Instant::now(), value.clone()));
+        Ok(value)
+    }
+}
 
 async fn parameter(ssm: &SsmClient, param_env: &str) -> Result<String, Error> {
     let name = env::var(param_env)?;
@@ -86,6 +104,21 @@ pub async fn client_map(clients: &Clients) -> Result<ClientMap, Error> {
 
 pub async fn registry(clients: &Clients) -> Result<Registry, Error> {
     REGISTRY.get(&clients.ssm, "REGISTRY_PARAM").await
+}
+
+/// Owner's Cognito subject UUID (from `/ahara/cognito/owner-subject`), used
+/// alongside `BREAK_GLASS_USERNAME` so break-glass works on email-as-username
+/// pools where `userName` is a UUID.
+pub async fn owner_subject(clients: &Clients) -> Option<String> {
+    if env::var("OWNER_SUBJECT_PARAM").is_err() {
+        return None;
+    }
+    OWNER_SUBJECT
+        .get_raw(&clients.ssm, "OWNER_SUBJECT_PARAM")
+        .await
+        .ok()
+        .map(|s| s.trim().to_owned())
+        .filter(|s| !s.is_empty())
 }
 
 /// The account's granted app keys, or `None` when it has no access record.
@@ -121,4 +154,70 @@ pub async fn mfa_enrolled(
         .send()
         .await?;
     Ok(!user.user_mfa_setting_list().is_empty())
+}
+
+fn escape_cognito_filter(value: &str) -> String {
+    value.replace('\\', "\\\\").replace('"', "\\\"")
+}
+
+fn attr<'a>(user: &'a UserType, name: &str) -> Option<&'a str> {
+    user.attributes()
+        .iter()
+        .find(|a| a.name() == name)
+        .and_then(|a| a.value())
+}
+
+/// Finds a unique native Cognito user whose verified email matches `email`.
+/// Returns `None` if zero or multiple native accounts match.
+pub async fn find_native_user_by_verified_email(
+    clients: &Clients,
+    user_pool_id: &str,
+    email: &str,
+) -> Result<Option<String>, Error> {
+    let filter = format!("email = \"{}\"", escape_cognito_filter(email));
+    let response = clients
+        .cognito
+        .list_users()
+        .user_pool_id(user_pool_id)
+        .filter(filter)
+        .send()
+        .await?;
+    let mut matches = response.users().iter().filter(|user| {
+        user.user_status() != Some(&UserStatusType::ExternalProvider)
+            && attr(user, "email").is_some_and(|e| e.eq_ignore_ascii_case(email))
+            && attr(user, "email_verified") == Some("true")
+    });
+    let first = matches.next().and_then(|u| u.username()).map(str::to_owned);
+    if matches.next().is_some() {
+        return Ok(None);
+    }
+    Ok(first)
+}
+
+/// Links an external provider identity to an existing native Cognito user.
+pub async fn link_provider(
+    clients: &Clients,
+    user_pool_id: &str,
+    native_username: &str,
+    provider_name: &str,
+    provider_user_id: &str,
+) -> Result<(), Error> {
+    let destination = ProviderUserIdentifierType::builder()
+        .provider_name("Cognito")
+        .provider_attribute_value(native_username)
+        .build();
+    let source = ProviderUserIdentifierType::builder()
+        .provider_name(provider_name)
+        .provider_attribute_name("Cognito_Subject")
+        .provider_attribute_value(provider_user_id)
+        .build();
+    clients
+        .cognito
+        .admin_link_provider_for_user()
+        .user_pool_id(user_pool_id)
+        .destination_user(destination)
+        .source_user(source)
+        .send()
+        .await?;
+    Ok(())
 }

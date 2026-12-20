@@ -26,7 +26,8 @@ pub struct UpsertUser {
 
 async fn require_operator(state: &State, headers: &HeaderMap) -> ApiResult<Caller> {
     let caller = Caller::from_headers(headers)?;
-    if !caller.is_operator() {
+    let owner_subject = state.owner_subject().await;
+    if !caller.is_operator_with_owner(owner_subject.as_deref()) {
         return Err(ApiError::Forbidden("operator_only"));
     }
     // Operators always need MFA, so an unenrolled operator session can only
@@ -78,8 +79,12 @@ pub async fn upsert_user(
 ) -> ApiResult<Json<AccessRecord>> {
     require_operator(&state, &headers).await?;
     let password = request.password.clone().and_then(optional_text);
-    let record = record_from_request(&username, request)?;
-    ensure_cognito_user(&state, &record, password.as_deref()).await?;
+    let mut record = record_from_request(&username, request)?;
+    let canonical = ensure_cognito_user(&state, &record, password.as_deref()).await?;
+    if record.email.is_none() && record.username.contains('@') {
+        record.email = Some(record.username.clone());
+    }
+    record.username = canonical;
     state.put_access(&record).await?;
     Ok(Json(record))
 }
@@ -126,7 +131,7 @@ async fn ensure_cognito_user(
     state: &State,
     record: &AccessRecord,
     password: Option<&str>,
-) -> ApiResult<()> {
+) -> ApiResult<String> {
     let pool = &state.config.user_pool_id;
     let existing = state
         .cognito
@@ -136,16 +141,17 @@ async fn ensure_cognito_user(
         .send()
         .await;
     match existing {
-        Ok(_) => {
+        Ok(found) => {
+            let canonical = found.username().to_owned();
             state
                 .cognito
                 .admin_enable_user()
                 .user_pool_id(pool)
-                .username(&record.username)
+                .username(&canonical)
                 .send()
                 .await
                 .map_err(ApiError::internal)?;
-            Ok(())
+            Ok(canonical)
         }
         Err(err)
             if err
@@ -162,17 +168,23 @@ async fn create_cognito_user(
     state: &State,
     record: &AccessRecord,
     password: Option<&str>,
-) -> ApiResult<()> {
+) -> ApiResult<String> {
     let password = password
         .ok_or_else(|| ApiError::BadRequest("password is required for new users".into()))?;
     let pool = &state.config.user_pool_id;
+    let email = record.email.as_deref().or_else(|| {
+        record
+            .username
+            .contains('@')
+            .then_some(record.username.as_str())
+    });
     let mut create = state
         .cognito
         .admin_create_user()
         .user_pool_id(pool)
         .username(&record.username)
         .message_action(MessageActionType::Suppress);
-    if let Some(email) = &record.email {
+    if let Some(email) = email {
         create = create
             .user_attributes(attribute("email", email))
             .user_attributes(attribute("email_verified", "true"));
@@ -180,18 +192,23 @@ async fn create_cognito_user(
     if let Some(name) = &record.display_name {
         create = create.user_attributes(attribute("name", name));
     }
-    create.send().await.map_err(ApiError::internal)?;
+    let created = create.send().await.map_err(ApiError::internal)?;
+    let canonical = created
+        .user()
+        .and_then(|u| u.username())
+        .map(str::to_owned)
+        .unwrap_or_else(|| record.username.clone());
     state
         .cognito
         .admin_set_user_password()
         .user_pool_id(pool)
-        .username(&record.username)
+        .username(&canonical)
         .password(password)
         .permanent(true)
         .send()
         .await
         .map_err(ApiError::internal)?;
-    Ok(())
+    Ok(canonical)
 }
 
 pub fn record_from_request(username: &str, request: UpsertUser) -> ApiResult<AccessRecord> {

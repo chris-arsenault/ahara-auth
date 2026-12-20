@@ -189,25 +189,68 @@ function AccountContent({
   if (tab === "accounts" && me.operator)
     return <AppAuthorizationsView apiClient={api} />;
   return (
+    <SecuritySection
+      me={me}
+      cognito={cognito}
+      onEnrolled={onEnrolled}
+      onAddPasskey={onAddPasskey}
+      passkeyResult={passkeyResult}
+    />
+  );
+}
+
+function SecuritySection({
+  me,
+  cognito,
+  onEnrolled,
+  onAddPasskey,
+  passkeyResult,
+}: {
+  me: Me;
+  cognito: CognitoUserApi;
+  onEnrolled: () => void;
+  onAddPasskey: () => Promise<void>;
+  passkeyResult: PasskeySetupResult;
+}) {
+  return (
     <>
       <PageHeading title="Security">
         Choose how you sign in and recover access to your account.
       </PageHeading>
       <div className="stack security">
-        <EmailSetup api={cognito} />
-        <PasskeySetup
-          onAddPasskey={onAddPasskey}
-          finishSetup={cognito.finishPasskeySetup}
-          initialResult={passkeyResult}
-        />
-        <Panel title="Authenticator app" icon={Smartphone} description={null}>
-          <MfaSetupView
-            mfa={cognito}
-            username={me.username}
-            enrolled={me.mfaEnrolled}
-            onEnrolled={onEnrolled}
-          />
-        </Panel>
+        {me.federated ? (
+          <Panel
+            title="External sign-in"
+            icon={ShieldCheck}
+            description="Your account signs in with an external provider (such as Google or GitHub)."
+          >
+            <p className="muted">
+              Password, passkey, and multi-factor authentication settings are
+              managed by that provider.
+            </p>
+          </Panel>
+        ) : (
+          <>
+            <EmailSetup api={cognito} />
+            <PasskeySetup
+              onAddPasskey={onAddPasskey}
+              finishSetup={cognito.finishPasskeySetup}
+              initialResult={passkeyResult}
+            />
+            <Panel
+              title="Authenticator app"
+              icon={Smartphone}
+              description={null}
+            >
+              <MfaSetupView
+                mfa={cognito}
+                username={me.username}
+                enrolled={me.mfaEnrolled}
+                onEnrolled={onEnrolled}
+              />
+            </Panel>
+          </>
+        )}
       </div>
     </>
   );

@@ -5,6 +5,7 @@ export type Me = {
   operator: boolean;
   mfaRequired: boolean;
   mfaEnrolled: boolean;
+  federated: boolean;
 };
 
 export type AppPolicy = "open" | "self-serve" | "granted" | "hidden";

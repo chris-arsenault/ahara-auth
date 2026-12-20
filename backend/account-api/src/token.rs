@@ -69,7 +69,7 @@ pub async fn exchange(
         now,
         format!("{}-{now}", key.id),
     );
-    let access_token = sign(&state, &claims).await?;
+    let access_token = sign_jwt(&state, &claims).await?;
     // Best effort: a failed stamp must not fail the exchange.
     let _ = state.stamp_key(&key.id, "lastUsedAt", now, None).await;
     info!(key_id = key.id, app = app_key, "token issued");
@@ -124,7 +124,7 @@ async fn owner_admitted(
     Ok(())
 }
 
-async fn sign(state: &State, claims: &keys::Claims) -> ApiResult<String> {
+pub(crate) async fn sign_jwt<T: Serialize>(state: &State, claims: &T) -> ApiResult<String> {
     let input = keys::signing_input(&state.config.signing_kid, claims);
     let signed = state
         .kms

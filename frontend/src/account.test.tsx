@@ -213,3 +213,29 @@ describe("AccountApp sections", () => {
     expect(operatorApi.listUsers).toHaveBeenCalled();
   });
 });
+
+it("shows external sign-in info in Security for federated-only accounts", async () => {
+  const user = userEvent.setup();
+  const api = fakeAccountApi({
+    getMe: vi.fn(async () => ({
+      ...regularMe,
+      federated: true,
+    })),
+  });
+  const cognito = fakeCognitoUser();
+  render(
+    <AccountApp
+      api={api}
+      cognito={cognito}
+      onSignOut={vi.fn()}
+      onAddPasskey={vi.fn()}
+      passkeyResult="idle"
+    />,
+  );
+  await user.click(await screen.findByRole("button", { name: "Security" }));
+  expect(screen.getByText("External sign-in")).toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: "Add passkey" }),
+  ).not.toBeInTheDocument();
+  expect(cognito.getEmail).not.toHaveBeenCalled();
+});
