@@ -7,9 +7,9 @@
 //! also support `"none"` in `token_endpoint_auth_methods_supported`.
 //!
 //! `api.account.ahara.io` serves the shared RFC 8414 discovery document with
-//! `"none"` advertised and exposes thin `/oauth/authorize`, `/oauth/token`, and
-//! `/oauth/revoke` pass-throughs. Non-ChatGPT clients (Claude.ai, Claude Code,
-//! Antigravity) are forwarded to Cognito untouched; ChatGPT's `client_id` is
+//! `"none"` advertised. Interactive CIMD requests choose a sign-in method
+//! before going to Cognito. Across authorization, token exchange and
+//! revocation, only ChatGPT's `client_id` is
 //! mapped to a normalized public-client (`"none"`) mirror under
 //! `/oauth/clients/chatgpt/*` whose `redirect_uris` stay strictly on
 //! `https://chatgpt.com/`. Cognito still owns sign-in, MFA, authorization
@@ -19,7 +19,7 @@ use crate::State;
 use axum::body::Bytes;
 use axum::extract::{Path, RawQuery, State as Extract};
 use axum::http::{header, HeaderMap, HeaderValue, StatusCode};
-use axum::response::{IntoResponse, Response};
+use axum::response::{Html, IntoResponse, Response};
 use axum::Json;
 use serde_json::{json, Value};
 use std::sync::Arc;
@@ -153,14 +153,52 @@ pub async fn chatgpt_callback_client(
 }
 
 pub async fn authorize(Extract(state): Extract<Arc<State>>, RawQuery(query): RawQuery) -> Response {
-    let domain = state.config.cognito_domain.trim_end_matches('/');
-    let location = match query.as_deref() {
-        Some(raw) if !raw.is_empty() => {
-            let (rewritten, _) = rewrite_form_pairs(&state.config.issuer, raw);
-            format!("{domain}/oauth2/authorize?{rewritten}")
+    authorize_response(
+        &state.config.issuer,
+        &state.config.cognito_domain,
+        query.as_deref().unwrap_or_default(),
+    )
+}
+
+// Managed login's social buttons replace a CIMD URL with the backing app
+// client ID. Its static callbacks cannot match the connector's redirect_uri.
+// Select the provider on the original authorization request instead.
+fn choose_provider(query: &str) -> bool {
+    let mut cimd = false;
+    for (key, value) in form_urlencoded::parse(query.as_bytes()) {
+        match key.as_ref() {
+            "client_id" => cimd = access::is_metadata_client(&value),
+            "identity_provider" | "idp_identifier" => return false,
+            "prompt" if value.split_whitespace().any(|p| p == "none") => return false,
+            _ => {}
         }
-        _ => format!("{domain}/oauth2/authorize"),
-    };
+    }
+    cimd
+}
+
+fn authorize_response(issuer: &str, domain: &str, raw: &str) -> Response {
+    let mut location = format!("{}/oauth2/authorize", domain.trim_end_matches('/'));
+    if !raw.is_empty() {
+        let (query, _) = rewrite_form_pairs(issuer, raw);
+        location.push('?');
+        location.push_str(&query);
+        if choose_provider(&query) {
+            // Only interpolate into double-quoted hrefs on the configured Cognito origin.
+            let href = location
+                .replace('&', "&amp;")
+                .replace('"', "&quot;")
+                .replace('<', "&lt;")
+                .replace('>', "&gt;");
+            return (
+                [
+                    (header::CACHE_CONTROL, "no-store"),
+                    (header::REFERRER_POLICY, "no-referrer"),
+                    (header::CONTENT_SECURITY_POLICY, "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"),
+                ],
+                Html(include_str!("sign-in.html").replace("AUTH_URL", &href)),
+            ).into_response();
+        }
+    }
     match HeaderValue::from_str(&location) {
         Ok(value) => (
             StatusCode::FOUND,
@@ -350,6 +388,67 @@ mod tests {
                 ),
             ]
         );
+    }
+
+    const ISSUER: &str = "https://api.account.ahara.io";
+    const DOMAIN: &str = "https://auth.services.ahara.io";
+
+    async fn sign_in_page(query: &str) -> String {
+        let response = authorize_response(ISSUER, DOMAIN, query);
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(response.headers()[header::CACHE_CONTROL], "no-store");
+        assert_eq!(response.headers()[header::REFERRER_POLICY], "no-referrer");
+        let body = axum::body::to_bytes(response.into_body(), 65536)
+            .await
+            .unwrap();
+        String::from_utf8(body.to_vec()).unwrap()
+    }
+
+    #[tokio::test]
+    async fn provider_links_keep_the_connector_client_callback_and_pkce() {
+        let query = concat!(
+            "client_id=https%3A%2F%2Fchatgpt.com%2Foauth%2Fcb42%2Fclient.json",
+            "&redirect_uri=https%3A%2F%2Fchatgpt.com%2Fconnector%2Foauth%2Fcb42",
+            "&resource=https%3A%2F%2Fapi.voltaflora.ahara.io%2Fmcp",
+            "&response_type=code&state=a%2Bb%26c&code_challenge_method=S256&code_challenge=abc"
+        );
+        let page = sign_in_page(query).await;
+        let expected = query.replace(
+            "chatgpt.com%2Foauth",
+            "api.account.ahara.io%2Foauth%2Fclients%2Fchatgpt",
+        );
+        for suffix in ["&identity_provider=Google", "&identity_provider=GitHub", ""] {
+            let target =
+                format!("{DOMAIN}/oauth2/authorize?{expected}{suffix}").replace('&', "&amp;");
+            assert!(page.contains(&format!(r#"href="{target}""#)));
+        }
+    }
+
+    #[tokio::test]
+    async fn unmodified_metadata_client_is_escaped_in_links() {
+        let page = sign_in_page(
+            r#"client_id=https://claude.ai/oauth/mcp-oauth-client-metadata&state="><b>"#,
+        )
+        .await;
+        assert!(page.contains("client_id=https://claude.ai/oauth/mcp-oauth-client-metadata&amp;state=&quot;&gt;&lt;b&gt;"));
+        assert!(!page.contains("<b>"));
+    }
+
+    #[test]
+    fn preselected_providers_silent_requests_and_static_clients_still_redirect() {
+        for query in [
+            "client_id=https://claude.ai/client.json&identity_provider=Google",
+            "client_id=https://claude.ai/client.json&idp_identifier=company",
+            "client_id=https://claude.ai/client.json&prompt=none",
+            "client_id=web&response_type=code",
+        ] {
+            let response = authorize_response(ISSUER, DOMAIN, query);
+            assert_eq!(response.status(), StatusCode::FOUND);
+            assert_eq!(
+                response.headers()[header::LOCATION],
+                format!("{DOMAIN}/oauth2/authorize?{query}")
+            );
+        }
     }
 
     #[test]
