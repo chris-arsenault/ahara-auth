@@ -34,6 +34,7 @@ locals {
     "https://tsonu.com/",
     "https://www.tsonu.com/",
     "https://voltaflora.ahara.io/",
+    "https://yarnomancy.tsonu.com/",
     "io.ahara.airwave:/oauth2redirect",
     "io.ahara.biopticon.probe:/oauth2redirect",
   ]
@@ -61,6 +62,7 @@ locals {
     "https://tsonu.com/",
     "https://www.tsonu.com/",
     "https://voltaflora.ahara.io/",
+    "https://yarnomancy.tsonu.com/",
     "io.ahara.airwave:/logout",
     "io.ahara.biopticon.probe:/logout",
   ]

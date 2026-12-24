@@ -20,6 +20,7 @@ locals {
       account = { policy = "open", internal = false, enrollment = true, name = "Account" }
       # MCP servers chat agents connect to. Base API resources cover API keys
       # and non-MCP clients; agents.tf also registers each full /mcp URL.
+      yarnomancy          = { policy = "granted", internal = true, name = "Yarnomancy", resource = "https://api.yarnomancy.tsonu.com" }
       tastebase           = { policy = "granted", internal = true, name = "Tastebase", resource = "https://api.tastebase.ahara.io" }
       pathiel             = { policy = "open", internal = false, name = "Pathiel", resource = "https://api.pathiel.ahara.io" }
       voltaflora          = { policy = "open", internal = false, name = "Voltaflora", resource = "https://api.voltaflora.ahara.io" }
