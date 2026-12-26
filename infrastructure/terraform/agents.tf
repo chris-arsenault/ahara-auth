@@ -41,6 +41,7 @@ locals {
       arconis-delivery-mcp  = "${local.app_registry.apps.arconis.resource}/delivery/mcp"
       tastebase-mcp         = "${local.app_registry.apps.tastebase.resource}/mcp"
       yarnomancy-mcp        = "${local.app_registry.apps.yarnomancy.resource}/mcp"
+      presswright-mcp       = "${local.app_registry.apps.presswright.resource}/mcp"
       pathiel-mcp           = "${local.app_registry.apps.pathiel.resource}/mcp"
       voltaflora-mcp        = "${local.app_registry.apps.voltaflora.resource}/mcp"
       vellum-and-vector-mcp = "${local.app_registry.apps["vellum-and-vector"].resource}/mcp"
